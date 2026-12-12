@@ -993,14 +993,16 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 });
 
 setInterval(()=>{if(document.visibilityState==='visible')load()},15000);
-const APP_V='202612130011';
+const APP_V='202612130019';
+let newV='';
 async function checkUpdate(){
-  try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v!==APP_V)$('#updBar').hidden=false}catch{}
+  try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v>APP_V&&sessionStorage.getItem('karmienie-upd')!==j.v){newV=j.v;$('#updBar').hidden=false}}catch{}
 }
 $('#updBar').addEventListener('click',async()=>{
   $('#updBar').textContent='Aktualizuję…';
   try{if(swReg)await swReg.update();for(const k of await caches.keys())await caches.delete(k)}catch{}
-  location.reload();
+  sessionStorage.setItem('karmienie-upd',newV);
+  location.replace('./?v='+encodeURIComponent(newV));
 });
 setInterval(checkUpdate,30*60*1000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){load();checkUpdate()}});
