@@ -1,5 +1,5 @@
 // Karmienie psa: service worker (powiadomienia + działanie bez internetu).
-const CACHE = 'karmienie-v5';
+const CACHE = 'karmienie-v6';
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', LIB];
 
@@ -18,7 +18,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || (new URL(req.url).origin !== self.location.origin && req.url !== LIB)) return;
   e.respondWith((async () => {
     try {
-      const res = await fetch(req);
+      // Pliki apki zawsze świeże z serwera (bez pamięci podręcznej przeglądarki).
+      const res = req.url === LIB ? await fetch(req) : await fetch(req.url, { cache: 'no-cache' });
       if (res.ok) (await caches.open(CACHE)).put(req, res.clone());
       return res;
     } catch {
