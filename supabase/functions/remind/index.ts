@@ -44,13 +44,17 @@ function localNow(tz: string) {
   try {
     parts = new Intl.DateTimeFormat("en-CA", {
       timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short",
     }).formatToParts(new Date());
   } catch {
     return localNow("Europe/Warsaw");
   }
   const g = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
-  return { day: `${g("year")}-${g("month")}-${g("day")}`, min: Number(g("hour")) * 60 + Number(g("minute")) };
+  return {
+    day: `${g("year")}-${g("month")}-${g("day")}`,
+    min: Number(g("hour")) * 60 + Number(g("minute")),
+    weekend: ["Sat", "Sun"].includes(g("weekday")),
+  };
 }
 
 async function runReminders() {
@@ -59,7 +63,7 @@ async function runReminders() {
   let sent = 0;
   for (const h of houses ?? []) {
     const s = h.settings ?? {};
-    const meals: { id: string; name: string; time: string; grams: number }[] = Array.isArray(s.meals) ? s.meals : [];
+    const meals: { id: string; name: string; time: string; wtime?: string; grams: number }[] = Array.isArray(s.meals) ? s.meals : [];
     if (!meals.length || s.muteAll) continue; // przypomnienia wyłączone dla wszystkich
     const muted: string[] = Array.isArray(s.muted) ? s.muted.map(String) : [];
     const remind = Number.isFinite(+s.remind) ? +s.remind : 60;
@@ -71,7 +75,8 @@ async function runReminders() {
     const reminded = { ...(dayRow?.reminded ?? {}) } as Record<string, number>;
     let changed = false;
     for (const m of meals) {
-      const [hh, mm] = String(m.time || "00:00").split(":").map(Number);
+      const time = (now.weekend && /^\d\d:\d\d$/.test(m.wtime ?? "") && m.wtime) || m.time || "00:00";
+      const [hh, mm] = String(time).split(":").map(Number);
       const due = hh * 60 + mm + remind;
       if (now.min < due || now.min > due + 180) continue; // tylko w ciągu 3 h od terminu
       if (reminded[m.id]) continue;
@@ -80,7 +85,7 @@ async function runReminders() {
       const awayIds = away[m.id] ?? {};
       const payload = {
         title: "Nakarm psa!",
-        body: `${s.dog || "Pies"}: ${m.name} (pora ${m.time}). Nikt jeszcze nie nakarmił.`,
+        body: `${s.dog || "Pies"}: ${m.name} (pora ${time}). Nikt jeszcze nie nakarmił.`,
         tag: `${now.day}-${m.id}`,
         url: "./?alarm=1",
       };

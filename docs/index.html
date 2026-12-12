@@ -138,9 +138,11 @@ dialog h3{font-size:19px;margin-top:8px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .srow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
 .dot{width:44px;height:44px;padding:0;border-radius:50%;background:var(--c);border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--line)}
-.mrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.8fr) auto;gap:8px;align-items:center}
+.mrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,.8fr) auto;gap:8px;align-items:end}
+.tl{display:grid;gap:2px;font-size:13px;font-weight:700;color:var(--muted)}
+.tl input{color:var(--ink)}
 .g{display:flex;align-items:center;gap:6px;font-weight:700}
-@media(max-width:480px){.mrow{grid-template-columns:1fr 1fr auto}.mrow .mn{grid-column:1/-1}}
+@media(max-width:520px){.mrow{grid-template-columns:1fr 1fr;padding-bottom:10px;border-bottom:1px solid var(--line)}.mrow .mn{grid-column:1/-1}}
 .list{display:grid;gap:8px}
 .total{font-weight:800}
 
@@ -345,7 +347,7 @@ function norm(d){
   d=d&&typeof d==='object'?d:{};
   let members=Array.isArray(d.members)?d.members.filter(m=>m&&m.id).map((m,i)=>({id:String(m.id),name:String(m.name||'Osoba').slice(0,40),color:COLORS.includes(m.color)?m.color:COLORS[i%COLORS.length]})):[];
   if(!members.length)members=clone(DEF.members);
-  const meals=Array.isArray(d.meals)?d.meals.filter(m=>m&&m.id).map(m=>({id:String(m.id),name:String(m.name||'Posiłek').slice(0,40),time:/^\d\d:\d\d$/.test(m.time)?m.time:'12:00',grams:Math.max(0,Math.round(+m.grams||0))})):clone(DEF.meals);
+  const meals=Array.isArray(d.meals)?d.meals.filter(m=>m&&m.id).map(m=>({id:String(m.id),name:String(m.name||'Posiłek').slice(0,40),time:/^\d\d:\d\d$/.test(m.time)?m.time:'12:00',wtime:/^\d\d:\d\d$/.test(m.wtime)?m.wtime:'',grams:Math.max(0,Math.round(+m.grams||0))})):clone(DEF.meals);
   return {muteAll:!!d.muteAll,muted:Array.isArray(d.muted)?d.muted.map(String):[],tz:String(d.tz||'').slice(0,60),dog:String(d.dog||DEF.dog).slice(0,40),remind:d.remind==null?60:Math.max(0,Math.round(+d.remind||0)),warn:d.warn==null?DEF.warn:Math.max(0,Math.round(+d.warn||0)),members,meals};
 }
 function normP(d){
@@ -363,7 +365,9 @@ let me=null;
 
 const member=id=>S.members.find(m=>m.id===id);
 const mealOf=id=>S.meals.find(m=>m.id===id);
-const meals=()=>[...S.meals].sort((a,b)=>a.time.localeCompare(b.time));
+const isWeekend=d=>{const g=d.getDay();return g===0||g===6};
+const mealTime=(m,d)=>(isWeekend(d||new Date())&&m.wtime)||m.time;
+const meals=()=>{const d=new Date();return [...S.meals].sort((a,b)=>mealTime(a,d).localeCompare(mealTime(b,d)))};
 const daily=()=>S.meals.reduce((s,m)=>s+m.grams,0);
 
 function feedings(){
@@ -486,15 +490,15 @@ function renderHero(){
   let h;
   if(!ms.length)h='Dodaj posiłki w ustawieniach';
   else if(fed===ms.length)h='Na dziś wszystko podane';
-  else{const n=ms.find(m=>!fedOf(m).length);h=n.time<=nowHM?`${n.name} czeka od ${n.time}`:`Następny posiłek: ${n.name} o ${n.time}`}
+  else{const n=ms.find(m=>!fedOf(m).length),nt=mealTime(n,now);h=nt<=nowHM?`${n.name} czeka od ${nt}`:`Następny posiłek: ${n.name} o ${nt}`}
   $('#status').textContent=h;
   const l=F[0];
   $('#last').textContent=l?`Ostatnie karmienie: ${whoOf(l).name}, ${dayLabel(l.day)} o ${hm(l.at)} (${(mealOf(l.meal)||{}).name||l.mealName||'dodatkowo'})`:'Jeszcze nikt nie zapisał karmienia.';
   {const mm=member(me);$('#meLine').textContent=mm?'Jesteś zalogowany(a) jako: '+mm.name:'';}
   $('#meals').innerHTML=ms.map(m=>{
-    const fs=fedOf(m),f=fs[0],head=`<div class="mtop"><b>${esc(m.name)}</b><span>${esc(m.time)} · ${m.grams} g</span></div>`;
+    const fs=fedOf(m),f=fs[0],mt=mealTime(m,now),head=`<div class="mtop"><b>${esc(m.name)}</b><span>${esc(mt)}${isWeekend(now)&&m.wtime&&m.wtime!==m.time?' (weekend)':''} · ${m.grams} g</span></div>`;
     if(f){const w=whoOf(f);return `<div class="meal done">${head}<div class="done-l"><span class="tick">${TICK}</span><span><span class="nm" style="--c:${esc(w.color)}">${esc(w.name)}</span> o ${hm(f.at)}${fs.length>1?`<br><em class="warnx">Zapisane ${fs.length} razy</em>`:''}</span></div><button class="ghost" type="button" data-edit="${esc(f.id)}">Edytuj</button></div>`}
-    const late=m.time<=nowHM;
+    const late=mt<=nowHM;
     return `<div class="meal${late?' late':''}">${head}<p class="state">${late?'Po czasie, nikt jeszcze nie karmił':'Czeka'}</p>${awayNames(m.id)?`<p class="away">Nie ma w domu: ${esc(awayNames(m.id))}</p>`:''}<button class="feed" type="button" data-feed="${esc(m.id)}"${ro||!db?' disabled':''}>Nakarm teraz</button></div>`;
   }).join('');
   $('#extraBtn').disabled=ro||!db;
@@ -555,7 +559,7 @@ function awayOf(mid){const a=(days.get(keyOf(new Date()))||{}).away;return a&&ty
 function awayNames(mid){return Object.keys(awayOf(mid)).map(id=>(member(id)||{}).name).filter(Boolean).join(', ')}
 function overdue(){
   const now=new Date(),tk=keyOf(now),mins=now.getHours()*60+now.getMinutes();
-  return meals().filter(m=>{const [h,mm]=m.time.split(':').map(Number);return mins>=h*60+mm+S.remind&&!F.some(f=>f.day===tk&&f.meal===m.id)});
+  return meals().filter(m=>{const [h,mm]=mealTime(m,now).split(':').map(Number);return mins>=h*60+mm+S.remind&&!F.some(f=>f.day===tk&&f.meal===m.id)});
 }
 function snoozeKey(mid){return'karmienie-snooze-'+keyOf(new Date())+'-'+mid}
 function checkAlarm(){
@@ -574,7 +578,7 @@ function checkAlarm(){
 function showAlarm(m){
   const el=$('#alarm');if(!el.hidden&&alarmMeal&&alarmMeal.id===m.id&&!el.classList.contains('fed'))return;
   alarmMeal=m;el.classList.remove('fed');
-  $('#alKick').textContent=`${m.name} (pora: ${m.time}): nikt jeszcze nie karmił`;
+  $('#alKick').textContent=`${m.name} (pora: ${mealTime(m)}): nikt jeszcze nie karmił`;
   $('#alTitle').textContent=`Nakarm psa!`;
   const aw=awayNames(m.id);
   $('#alText').textContent=`${S.dog} czeka na ${m.grams} g.`+(aw?` Nie ma w domu: ${aw}.`:'');
@@ -724,7 +728,7 @@ function openSettings(){
 function renderDraft(){
   $('#s-dog').value=draft.dog;$('#s-warn').value=draft.warn;$('#s-remind').value=draft.remind;
   $('#s-members').innerHTML=draft.members.map((m,i)=>`<div class="srow"><button class="dot" type="button" data-col="${i}" style="--c:${esc(m.color)}" aria-label="Zmień kolor: ${esc(m.name)}"></button><input id="s-m-${esc(m.id)}" data-mi="${i}" value="${esc(m.name)}" maxlength="40" aria-label="Imię domownika"><button class="x" type="button" data-mrm="${i}" aria-label="Usuń: ${esc(m.name)}"${draft.members.length<2||claimed.includes(m.id)?' disabled title="Ta osoba ma konto"':''}>${XI}</button></div>`).join('');
-  $('#s-meals').innerHTML=draft.meals.length?draft.meals.map((m,i)=>`<div class="mrow"><input class="mn" id="s-k-${esc(m.id)}-n" data-ki="${i}" data-kf="name" value="${esc(m.name)}" maxlength="40" aria-label="Nazwa posiłku"><input type="time" id="s-k-${esc(m.id)}-t" data-ki="${i}" data-kf="time" value="${esc(m.time)}" aria-label="Godzina: ${esc(m.name)}"><span class="g"><input type="number" id="s-k-${esc(m.id)}-g" data-ki="${i}" data-kf="grams" value="${m.grams}" min="0" step="5" inputmode="numeric" aria-label="Porcja w gramach: ${esc(m.name)}">g</span><button class="x" type="button" data-krm="${i}" aria-label="Usuń posiłek: ${esc(m.name)}">${XI}</button></div>`).join(''):'<p class="muted">Brak posiłków.</p>';
+  $('#s-meals').innerHTML=draft.meals.length?draft.meals.map((m,i)=>`<div class="mrow"><input class="mn" id="s-k-${esc(m.id)}-n" data-ki="${i}" data-kf="name" value="${esc(m.name)}" maxlength="40" aria-label="Nazwa posiłku"><label class="tl" for="s-k-${esc(m.id)}-t">Pn–Pt<input type="time" id="s-k-${esc(m.id)}-t" data-ki="${i}" data-kf="time" value="${esc(m.time)}"></label><label class="tl" for="s-k-${esc(m.id)}-w">Sb–Nd<input type="time" id="s-k-${esc(m.id)}-w" data-ki="${i}" data-kf="wtime" value="${esc(m.wtime||m.time)}"></label><span class="g"><input type="number" id="s-k-${esc(m.id)}-g" data-ki="${i}" data-kf="grams" value="${m.grams}" min="0" step="5" inputmode="numeric" aria-label="Porcja w gramach: ${esc(m.name)}">g</span><button class="x" type="button" data-krm="${i}" aria-label="Usuń posiłek: ${esc(m.name)}">${XI}</button></div>`).join(''):'<p class="muted">Brak posiłków.</p>';
   renderRecv();
   sumDraft();
 }
