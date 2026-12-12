@@ -48,6 +48,8 @@ header.top{display:flex;align-items:center;gap:10px;background:var(--band);paddi
 .setup .chips{justify-content:center}
 .meline{font-weight:800}
 [hidden]{display:none!important}
+.chk{display:flex;gap:12px;align-items:center;min-height:44px;font-weight:700}
+.chk input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--acc)}
 .setup .alin{width:100%}
 .brand{display:flex;align-items:center;gap:8px;font-family:Fredoka,sans-serif;font-weight:700;font-size:21px;margin-right:auto}
 .hbtn{display:inline-flex;align-items:center;gap:8px;font-weight:800;background:var(--card)}
@@ -175,7 +177,7 @@ dialog h3{font-size:19px;margin-top:8px}
         <p id="last"></p>
         <div class="first" id="firstRun" hidden><span>Pierwsze uruchomienie: ustaw imię psa, domowników i porcje, i zapisz. Dopiero wtedy zaczną działać przypomnienia.</span><button class="primary" type="button" id="firstBtn">Otwórz ustawienia</button></div>
         <div class="who" id="who"><p class="meline" id="meLine"></p></div>
-        <div class="pushbox" id="pushBox" hidden><span id="pushText"></span><button class="primary" type="button" id="pushOn">Włącz powiadomienia</button><button class="ghost" type="button" id="pushTest" hidden>Wyślij próbne</button><button class="ghost" type="button" id="pushOff" hidden>Wyłącz</button></div>
+        <div class="pushbox" id="pushBox" hidden><span id="pushText"></span><button class="primary" type="button" id="pushOn">Włącz powiadomienia</button><button class="ghost" type="button" id="pushTest" hidden>Wyślij próbne</button><button class="ghost" type="button" id="pushOff" hidden>Wyłącz na tym telefonie</button><button class="ghost" type="button" id="pushMute" hidden>Wycisz mnie</button></div>
         <div class="meals" id="meals"></div>
         <button class="extra" type="button" id="extraBtn">Dodaj dodatkową porcję</button>
       </div>
@@ -233,6 +235,10 @@ dialog h3{font-size:19px;margin-top:8px}
     <div class="list" id="s-meals"></div>
     <div><button class="ghost" type="button" id="s-addMeal">Dodaj posiłek</button></div>
     <p class="total" id="s-daily"></p>
+    <h3>Przypomnienia</h3>
+    <label class="chk" for="s-muteAll"><input type="checkbox" id="s-muteAll">Wyłącz przypomnienia dla wszystkich</label>
+    <p class="muted">Kto dostaje przypomnienia:</p>
+    <div class="list" id="s-recv"></div>
     <h3>Zaproś domowników</h3>
     <p class="muted">Wyślij ten link domownikom. Każdy założy konto i dołączy jako swoja osoba. Nie publikuj go nigdzie.</p>
     <input id="s-invite" readonly aria-label="Link zaproszenia">
@@ -340,7 +346,7 @@ function norm(d){
   let members=Array.isArray(d.members)?d.members.filter(m=>m&&m.id).map((m,i)=>({id:String(m.id),name:String(m.name||'Osoba').slice(0,40),color:COLORS.includes(m.color)?m.color:COLORS[i%COLORS.length]})):[];
   if(!members.length)members=clone(DEF.members);
   const meals=Array.isArray(d.meals)?d.meals.filter(m=>m&&m.id).map(m=>({id:String(m.id),name:String(m.name||'Posiłek').slice(0,40),time:/^\d\d:\d\d$/.test(m.time)?m.time:'12:00',grams:Math.max(0,Math.round(+m.grams||0))})):clone(DEF.meals);
-  return {tz:String(d.tz||'').slice(0,60),dog:String(d.dog||DEF.dog).slice(0,40),remind:d.remind==null?60:Math.max(0,Math.round(+d.remind||0)),warn:d.warn==null?DEF.warn:Math.max(0,Math.round(+d.warn||0)),members,meals};
+  return {muteAll:!!d.muteAll,muted:Array.isArray(d.muted)?d.muted.map(String):[],tz:String(d.tz||'').slice(0,60),dog:String(d.dog||DEF.dog).slice(0,40),remind:d.remind==null?60:Math.max(0,Math.round(+d.remind||0)),warn:d.warn==null?DEF.warn:Math.max(0,Math.round(+d.warn||0)),members,meals};
 }
 function normP(d){
   d=d&&typeof d==='object'?d:{};
@@ -558,6 +564,7 @@ function checkAlarm(){
   if(fromLink){linkHandled=true;fromNotif=false}
   const el=$('#alarm');
   if(alarmMeal&&!el.hidden&&F.some(f=>f.day===keyOf(new Date())&&f.meal===alarmMeal.id)){showFed(alarmMeal);return}
+  if(!fromLink&&(S.muteAll||S.muted.includes(me)))return;
   const m=overdue().find(m=>!(me&&awayOf(m.id)[me]));
   if(m){
     let until=0;try{until=+localStorage.getItem(snoozeKey(m.id))||0}catch(e){}
@@ -718,7 +725,12 @@ function renderDraft(){
   $('#s-dog').value=draft.dog;$('#s-warn').value=draft.warn;$('#s-remind').value=draft.remind;
   $('#s-members').innerHTML=draft.members.map((m,i)=>`<div class="srow"><button class="dot" type="button" data-col="${i}" style="--c:${esc(m.color)}" aria-label="Zmień kolor: ${esc(m.name)}"></button><input id="s-m-${esc(m.id)}" data-mi="${i}" value="${esc(m.name)}" maxlength="40" aria-label="Imię domownika"><button class="x" type="button" data-mrm="${i}" aria-label="Usuń: ${esc(m.name)}"${draft.members.length<2||claimed.includes(m.id)?' disabled title="Ta osoba ma konto"':''}>${XI}</button></div>`).join('');
   $('#s-meals').innerHTML=draft.meals.length?draft.meals.map((m,i)=>`<div class="mrow"><input class="mn" id="s-k-${esc(m.id)}-n" data-ki="${i}" data-kf="name" value="${esc(m.name)}" maxlength="40" aria-label="Nazwa posiłku"><input type="time" id="s-k-${esc(m.id)}-t" data-ki="${i}" data-kf="time" value="${esc(m.time)}" aria-label="Godzina: ${esc(m.name)}"><span class="g"><input type="number" id="s-k-${esc(m.id)}-g" data-ki="${i}" data-kf="grams" value="${m.grams}" min="0" step="5" inputmode="numeric" aria-label="Porcja w gramach: ${esc(m.name)}">g</span><button class="x" type="button" data-krm="${i}" aria-label="Usuń posiłek: ${esc(m.name)}">${XI}</button></div>`).join(''):'<p class="muted">Brak posiłków.</p>';
+  renderRecv();
   sumDraft();
+}
+function renderRecv(){
+  $('#s-muteAll').checked=!!draft.muteAll;
+  $('#s-recv').innerHTML=draft.members.map(m=>`<label class="chk" for="s-r-${esc(m.id)}"><input type="checkbox" id="s-r-${esc(m.id)}" data-recv="${esc(m.id)}"${draft.muted.includes(m.id)?'':' checked'}${draft.muteAll?' disabled':''}>${esc(m.name)}${m.id===me?' (Ty)':''}</label>`).join('');
 }
 function sumDraft(){
   const d=draft.meals.reduce((s,m)=>s+(Math.round(num(m.grams))||0),0),n=draft.meals.length;
@@ -729,7 +741,9 @@ $('#setForm').addEventListener('input',ev=>{
   if(t.id==='s-dog')draft.dog=t.value;
   else if(t.id==='s-warn')draft.warn=t.value;
   else if(t.id==='s-remind')draft.remind=t.value;
-  else if(d.mi)draft.members[+d.mi].name=t.value;
+  else if(t.id==='s-muteAll'){draft.muteAll=t.checked;renderRecv()}
+  else if(d.recv){draft.muted=draft.muted.filter(x=>x!==d.recv);if(!t.checked)draft.muted.push(d.recv)}
+  else if(d.mi){draft.members[+d.mi].name=t.value;renderRecv()}
   else if(d.ki){draft.meals[+d.ki][d.kf]=t.value;sumDraft()}
 });
 $('#setForm').addEventListener('submit',ev=>{
@@ -767,6 +781,7 @@ document.addEventListener('click',ev=>{
     case'pushOn':enablePush();break;
     case'pushOff':disablePush();break;
     case'pushTest':testPush();break;
+    case'pushMute':toggleMeMute();break;
     case'newHouse':newHouse();break;
     case'tabLogin':authMode(false);break;
     case'tabReg':authMode(true);break;
@@ -918,13 +933,22 @@ function renderPush(){
   box.hidden=false;
   const on=!!pushSub&&perm()==='granted',mem=member(me);
   let t;
-  if(!pushSupported())t=isIOS&&!standalone?'Na iPhonie: w Safari stuknij Udostępnij, potem „Do ekranu początkowego”, i otwórz apkę z ikonki. Wtedy włączysz powiadomienia.':'Ta przeglądarka nie obsługuje powiadomień.';
+  if(S.muteAll)t='Przypomnienia są wyłączone dla wszystkich (zmienisz w ustawieniach).';
+  else if(S.muted.includes(me))t='Przypomnienia są wyciszone dla Ciebie.';
+  else if(!pushSupported())t=isIOS&&!standalone?'Na iPhonie: w Safari stuknij Udostępnij, potem „Do ekranu początkowego”, i otwórz apkę z ikonki. Wtedy włączysz powiadomienia.':'Ta przeglądarka nie obsługuje powiadomień.';
   else if(perm()==='denied')t='Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej apki.';
   else if(on)t='Powiadomienia włączone na tym telefonie'+(mem?' dla: '+mem.name:'')+'.';
   else t='Włącz powiadomienia, żeby telefon przypominał o karmieniu.';
   $('#pushText').textContent=t;
   $('#pushOn').hidden=on||!pushSupported()||perm()==='denied';
   $('#pushTest').hidden=!on;$('#pushOff').hidden=!on;
+  const pm=$('#pushMute');pm.hidden=!member(me)||S.muteAll||!sExists;pm.textContent=S.muted.includes(me)?'Włącz mi przypomnienia':'Wycisz mnie';
+}
+function toggleMeMute(){
+  if(guard('s')||!member(me))return;
+  const n=clone(S),was=n.muted.includes(me);
+  n.muted=n.muted.filter(x=>x!==me);if(!was)n.muted.push(me);
+  saveSettings(norm(n)).then(ok=>ok&&toast(was?'Znowu dostajesz przypomnienia.':'Wyciszone: nie dostaniesz przypomnień.'));
 }
 function syncSub(){
   if(!pushSub||!db)return Promise.resolve(false);

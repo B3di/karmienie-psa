@@ -60,7 +60,8 @@ async function runReminders() {
   for (const h of houses ?? []) {
     const s = h.settings ?? {};
     const meals: { id: string; name: string; time: string; grams: number }[] = Array.isArray(s.meals) ? s.meals : [];
-    if (!meals.length) continue;
+    if (!meals.length || s.muteAll) continue; // przypomnienia wyłączone dla wszystkich
+    const muted: string[] = Array.isArray(s.muted) ? s.muted.map(String) : [];
     const remind = Number.isFinite(+s.remind) ? +s.remind : 60;
     const now = localNow(s.tz || "Europe/Warsaw");
     const { data: dayRow } = await sb.from("days").select("feedings, away, reminded")
@@ -85,6 +86,7 @@ async function runReminders() {
       };
       for (const sub of (subs ?? []) as Sub[]) {
         if (sub.member_id && awayIds[sub.member_id]) continue;
+        if (sub.member_id && muted.includes(sub.member_id)) continue;
         if (await send(sub, payload)) sent++;
       }
       reminded[m.id] = Date.now();
