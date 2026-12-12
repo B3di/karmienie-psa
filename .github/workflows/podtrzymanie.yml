@@ -1,0 +1,31 @@
+# Podtrzymanie bazy: raz dziennie zagląda do Supabase, żeby darmowy projekt
+# nie został uśpiony po 7 dniach bez używania apki. Niczego nie zmienia w danych.
+name: Podtrzymanie bazy
+
+on:
+  schedule:
+    - cron: "0 11 * * *"   # codziennie ok. 12:00 czasu polskiego
+  workflow_dispatch:         # przycisk "Run workflow" do ręcznego uruchomienia
+
+permissions:
+  contents: read
+  actions: write             # potrzebne, żeby GitHub nie wyłączył zadania po 60 dniach
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Puk puk do Supabase
+        run: |
+          URL=$(grep -o "supabaseUrl: *'[^']*'" docs/config.js | cut -d"'" -f2)
+          KEY=$(grep -o "supabaseKey: *'[^']*'" docs/config.js | cut -d"'" -f2)
+          curl -sf --retry 3 --retry-delay 20 "$URL/auth/v1/health" -H "apikey: $KEY" > /dev/null
+          curl -sf --retry 3 --retry-delay 20 "$URL/rest/v1/houses?select=id&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" > /dev/null
+          echo "Supabase odpowiada: baza podtrzymana $(date -u +%F)"
+
+      - name: Nie pozwól GitHubowi wyłączyć zadania
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/podtrzymanie.yml/enable"
