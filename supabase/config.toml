@@ -1,0 +1,8 @@
+project_id = "karmienie"
+
+[auth]
+site_url = "https://b3di.github.io/karmienie-psa/"
+additional_redirect_urls = ["https://b3di.github.io/karmienie-psa/"]
+
+[auth.email]
+enable_confirmations = false
