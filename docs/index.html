@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb627">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Karmienie">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<title>Karmienie psa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14100b);--ink:light-dark(#1f1a14,#f4ede3);--band:light-dark(#ffb627,#3b2b0f);--card:light-dark(#ffffff,#231b12);--line:light-dark(#ebe3d6,#3d3228);--muted:light-dark(#6b5f50,#bfb19e);--acc:light-dark(#cf3219,#ff6b4f);--deep:light-dark(#2b1d12,#0b0805);--soft:light-dark(#fff3d9,#2b2116);--kib:light-dark(#d39a5a,#7a4a22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+p{margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:0;padding:0 16px;color:inherit;background:none}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
+:is(button,input,select):focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.muted{color:var(--muted)}
+.warnx{color:var(--acc);font-weight:800;font-style:normal}
+.primary{background:var(--ink);color:var(--bg);font-weight:800}
+.ghost{border:1.5px solid var(--line);font-weight:700;font-size:15px}
+.x{width:44px;padding:0;display:grid;place-items:center;color:var(--muted)}
+.nm{display:inline-flex;align-items:center;gap:7px;font-weight:800}
+.nm::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+
+header.top{display:flex;align-items:center;gap:10px;background:var(--band);padding:max(10px,env(safe-area-inset-top,0px)) max(5vw,16px) 10px;min-height:60px}
+.pushbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--card);border-radius:14px;padding:10px 10px 10px 16px;margin-top:16px;font-weight:700}
+.pushbox span{flex:1 1 220px}
+.setup input{max-width:420px;color:var(--ink)}
+.setup form{width:min(420px,100%);display:grid;gap:12px}
+.setup label.f{text-align:left}
+.setup .chips{justify-content:center}
+.meline{font-weight:800}
+[hidden]{display:none!important}
+.setup .alin{width:100%}
+.brand{display:flex;align-items:center;gap:8px;font-family:Fredoka,sans-serif;font-weight:700;font-size:21px;margin-right:auto}
+.hbtn{display:inline-flex;align-items:center;gap:8px;font-weight:800;background:var(--card)}
+.banner{background:var(--acc);color:#fff;font-weight:700;padding:10px 16px;text-align:center}
+
+.hero{background:var(--band);padding-top:12px}
+.hgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.kicker{font-weight:800;font-size:15px}
+.kicker::first-letter{text-transform:uppercase}
+.hero h1{font-size:clamp(32px,5.2vw,52px);margin:8px 0 10px}
+.first{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:10px 10px 10px 16px;margin-top:16px;font-weight:700}
+.first span{flex:1 1 220px}
+.who{margin-top:22px}
+.who>p{font-size:14px;font-weight:800;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:2px solid transparent;border-radius:999px;padding:0 16px 0 12px;font-weight:800}
+.chip i{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hint{font-size:14px;margin-top:8px}
+.who.need .chips{animation:nudge .35s 3}
+@keyframes nudge{50%{transform:translateX(6px)}}
+.meals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-top:20px}
+.meal{background:var(--card);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;border:2.5px solid transparent}
+.meal.late{border-color:var(--acc)}
+.mtop{display:flex;justify-content:space-between;gap:4px 10px;align-items:baseline;flex-wrap:wrap}
+.mtop b{font-family:Fredoka,sans-serif;font-size:23px;font-weight:600}
+.mtop span{color:var(--muted);font-size:14px;font-weight:700}
+.state{font-size:14px;font-weight:800;color:var(--muted)}
+.meal.late .state{color:var(--acc)}
+.feed{background:var(--ink);color:var(--bg);font-weight:800;font-size:17px;min-height:54px;margin-top:auto}
+.done-l{display:flex;align-items:center;gap:10px;line-height:1.3}
+.tick{width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;flex:none}
+.extra{margin-top:12px;font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:0 4px}
+.bowl{margin:0}
+.bowl svg{width:100%;height:auto;display:block}
+
+.stock h2{font-size:clamp(28px,4.4vw,46px)}
+.stock h2.warn{color:var(--acc)}
+.ssub{margin-top:10px;font-size:17px}
+.bagbar{display:flex;gap:5px;height:58px;margin:24px 0 0}
+.bag{flex:var(--w) 1 0%;position:relative;overflow:hidden;border-radius:10px;background:var(--soft);border:1.5px solid var(--line)}
+.bag b{position:absolute;inset:0 auto 0 0;width:var(--f);background:var(--kib)}
+.bag span{position:relative;display:block;padding:7px 9px;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;margin-top:24px}
+.card{border:1.5px solid var(--line);border-radius:18px;padding:20px}
+.card h3{font-size:22px;margin-bottom:12px}
+.big{font-family:Fredoka,sans-serif;font-size:40px;font-weight:600;line-height:1}
+.mini{height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin:12px 0 14px}
+.mini b{display:block;height:100%;background:var(--kib)}
+.card .muted{font-size:15px;margin-top:6px}
+.card .warnx{margin:0 0 12px}
+.pack{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.pack.zero{opacity:.55}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;padding:0;border:1.5px solid var(--line);font-size:21px;font-weight:800}
+.step output{min-width:2.2ch;text-align:center;font-weight:800;font-size:18px}
+form.add{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.7fr) auto;gap:8px;align-items:end;margin-top:16px}
+label.f{display:grid;gap:4px;font-size:14px;font-weight:800}
+@media(max-width:560px){form.add{grid-template-columns:1fr 1fr}form.add .wide,form.add button{grid-column:1/-1}}
+
+.hist{background:var(--deep);color:#f6eee2}
+.hist .muted{color:#c9b8a2}
+.hist h2{font-size:clamp(28px,4vw,40px)}
+.tgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(28px,5vw,72px)}
+.day h3{font-size:19px;color:#ffb627;margin:24px 0 4px}
+.day h3::first-letter{text-transform:uppercase}
+.ent{display:grid;grid-template-columns:3.4em minmax(0,1fr) auto auto;gap:10px;align-items:center;border-bottom:1px solid #4a3828;min-height:48px}
+.ent time{font-weight:800;font-variant-numeric:tabular-nums}
+.ent button{color:#ffd27a;font-weight:800;font-size:14px;padding:0 8px}
+.day>p{padding:8px 0}
+.stat{margin-top:18px}
+.stat .sl{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.track{height:16px;border-radius:8px;background:#3d2c1d;overflow:hidden}
+.track b{display:block;height:100%;border-radius:8px;background:var(--c)}
+@media(max-width:780px){.hgrid,.tgrid{grid-template-columns:minmax(0,1fr)}.bowl{order:-1;width:min(270px,72%);margin:0 auto}}
+@media(max-width:420px){.ent{grid-template-columns:3.2em minmax(0,1fr) auto}.ent .nm{grid-column:2}.ent button{grid-row:1/3;grid-column:3}}
+
+dialog{border:0;border-radius:20px;padding:0;background:var(--bg);color:var(--ink);width:min(580px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgb(20 14 8/.55)}
+dialog form{padding:22px;display:grid;gap:14px}
+dialog h2{font-size:28px}
+dialog h3{font-size:19px;margin-top:8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+.actions .sp{flex:1}
+.danger{color:var(--acc);font-weight:800}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.srow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.dot{width:44px;height:44px;padding:0;border-radius:50%;background:var(--c);border:3px solid var(--bg);box-shadow:0 0 0 1.5px var(--line)}
+.mrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.9fr) minmax(0,.8fr) auto;gap:8px;align-items:center}
+.g{display:flex;align-items:center;gap:6px;font-weight:700}
+@media(max-width:480px){.mrow{grid-template-columns:1fr 1fr auto}.mrow .mn{grid-column:1/-1}}
+.list{display:grid;gap:8px}
+.total{font-weight:800}
+
+#toast{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translate(-50%,160%);visibility:hidden;background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 6px 6px 16px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);font-weight:700;transition:transform .2s,visibility .2s;z-index:20;min-height:52px}
+#toast.on{transform:translate(-50%,0);visibility:visible}
+#toast button{color:light-dark(#ffb627,#b35400);font-weight:800}
+.alarm{position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px));background:var(--acc);color:#fff;text-align:center;overflow:auto}
+.alarm.fed{background:var(--band);color:var(--ink)}
+.alarm[hidden]{display:none}
+.alin{max-width:640px;display:grid;gap:16px;justify-items:center}
+.alarm h2{font-size:clamp(44px,11vw,88px)}
+.alarm p{font-size:19px;font-weight:700}
+.alb{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:12px}
+.alb button{min-height:60px;font-size:19px;font-weight:800;padding:0 28px;border-radius:16px}
+#alOk{background:#fff;color:#1f1a14}
+#alAway{border:2px solid currentColor}
+.alarm.fed #alOk{background:var(--ink);color:var(--bg)}
+.away{font-size:14px;font-weight:700;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><g fill="currentColor"><ellipse cx="7" cy="13" rx="3.2" ry="4.2"/><ellipse cx="12.5" cy="7" rx="3.2" ry="4.4"/><ellipse cx="19.5" cy="7" rx="3.2" ry="4.4"/><ellipse cx="25" cy="13" rx="3.2" ry="4.2"/><path d="M16 14c-4.6 0-9 5.8-9 9.6 0 3 2.6 4.4 5 3.6 1.6-.5 2.6-.9 4-.9s2.4.4 4 .9c2.4.8 5-.6 5-3.6 0-3.8-4.4-9.6-9-9.6z"/></g></svg>Karmienie</span>
+  <button class="hbtn" id="setBtn" type="button"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.6"/><circle cx="10" cy="17" r="2.6"/></g></svg>Ustawienia</button>
+</header>
+<div id="banner" class="banner" hidden></div>
+<main>
+  <section class="band hero">
+    <div class="wrap hgrid">
+      <div>
+        <p class="kicker" id="kicker">Dziś</p>
+        <h1 id="status">Wczytuję…</h1>
+        <p id="last"></p>
+        <div class="first" id="firstRun" hidden><span>Pierwsze uruchomienie: ustaw imię psa, domowników i porcje, i zapisz. Dopiero wtedy zaczną działać przypomnienia.</span><button class="primary" type="button" id="firstBtn">Otwórz ustawienia</button></div>
+        <div class="who" id="who"><p class="meline" id="meLine"></p></div>
+        <div class="pushbox" id="pushBox" hidden><span id="pushText"></span><button class="primary" type="button" id="pushOn">Włącz powiadomienia</button><button class="ghost" type="button" id="pushTest" hidden>Wyślij próbne</button><button class="ghost" type="button" id="pushOff" hidden>Wyłącz</button></div>
+        <div class="meals" id="meals"></div>
+        <button class="extra" type="button" id="extraBtn">Dodaj dodatkową porcję</button>
+      </div>
+      <figure class="bowl"><svg id="bowl" viewBox="0 0 320 210" role="img" aria-label="Miska"></svg></figure>
+    </div>
+  </section>
+
+  <section class="band stock">
+    <div class="wrap">
+      <h2 id="stockTitle">Zapas karmy</h2>
+      <p class="ssub" id="stockSub"></p>
+      <div class="bagbar" id="bagbar"></div>
+      <div class="sgrid">
+        <div class="card">
+          <h3>Otwarte opakowanie</h3>
+          <div id="openBox"></div>
+        </div>
+        <div class="card">
+          <h3>Pełne opakowania</h3>
+          <div id="packs"></div>
+          <form class="add" id="addPack">
+            <label class="f wide" for="ap-name">Nazwa<input id="ap-name" maxlength="40" placeholder="np. karma sucha"></label>
+            <label class="f" for="ap-kg">Rozmiar (kg)<input id="ap-kg" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" placeholder="12" required></label>
+            <label class="f" for="ap-n">Ile sztuk<input id="ap-n" type="number" min="1" step="1" value="1" inputmode="numeric" required></label>
+            <button class="primary" type="submit">Dodaj</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band hist">
+    <div class="wrap tgrid">
+      <div>
+        <h2>Historia</h2>
+        <div id="history"></div>
+      </div>
+      <div>
+        <h2>Kto karmi</h2>
+        <p class="muted" style="margin-top:8px">Ostatnie 30 dni</p>
+        <div id="stats"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="set" aria-labelledby="setTitle">
+  <form id="setForm">
+    <h2 id="setTitle">Ustawienia</h2>
+    <label class="f" for="s-dog">Imię psa<input id="s-dog" maxlength="40"></label>
+    <h3>Domownicy</h3>
+    <div class="list" id="s-members"></div>
+    <div><button class="ghost" type="button" id="s-addMember">Dodaj osobę</button></div>
+    <h3>Posiłki i porcje</h3>
+    <div class="list" id="s-meals"></div>
+    <div><button class="ghost" type="button" id="s-addMeal">Dodaj posiłek</button></div>
+    <p class="total" id="s-daily"></p>
+    <h3>Zaproś domowników</h3>
+    <p class="muted">Wyślij ten link domownikom. Każdy założy konto i dołączy jako swoja osoba. Nie publikuj go nigdzie.</p>
+    <input id="s-invite" readonly aria-label="Link zaproszenia">
+    <div class="actions"><button class="ghost" type="button" id="s-copy">Kopiuj link</button><button class="ghost" type="button" id="s-share" hidden>Udostępnij</button></div>
+    <h3>Zapas</h3>
+    <label class="f" for="s-remind">Pokaż alarm „Nakarm psa!”, gdy nikt nie nakarmi po tylu minutach od pory posiłku<input id="s-remind" type="number" min="0" step="5" inputmode="numeric"></label>
+    <label class="f" for="s-warn">Ostrzegaj, gdy karmy zostanie na mniej dni niż<input id="s-warn" type="number" min="0" step="1" inputmode="numeric"></label>
+    <p class="muted">Zmiany zobaczą wszyscy domownicy.</p>
+    <div class="actions"><button class="danger" type="button" id="logoutBtn">Wyloguj się</button><span class="sp"></span><button class="ghost" type="button" data-close="set">Anuluj</button><button class="primary" type="submit">Zapisz</button></div>
+  </form>
+</dialog>
+
+<dialog id="ed" aria-labelledby="edTitle">
+  <form id="edForm">
+    <h2 id="edTitle">Karmienie</h2>
+    <div class="row2">
+      <label class="f" for="ed-time">Godzina<input id="ed-time" type="time" required></label>
+      <label class="f" for="ed-grams">Porcja (g)<input id="ed-grams" type="number" min="0" step="5" inputmode="numeric" required></label>
+    </div>
+    <label class="f" for="ed-member">Kto nakarmił<select id="ed-member"></select></label>
+    <label class="f" for="ed-meal">Posiłek<select id="ed-meal"></select></label>
+    <div class="actions"><button class="danger" type="button" id="ed-del">Usuń wpis</button><span class="sp"></span><button class="ghost" type="button" data-close="ed">Anuluj</button><button class="primary" type="submit">Zapisz</button></div>
+  </form>
+</dialog>
+
+<dialog id="od" aria-labelledby="odTitle">
+  <form id="odForm">
+    <h2 id="odTitle">Otwarte opakowanie</h2>
+    <p class="f" style="font-weight:800">Otwórz nowe z zapasu <span class="muted" style="font-weight:600">(obecne otwarte uznam za skończone)</span></p>
+    <div class="chips" id="od-packs"></div>
+    <h3>Albo wpisz, ile zostało w otwartym</h3>
+    <div class="row2">
+      <label class="f" for="od-kg">Zostało (kg)<input id="od-kg" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?"></label>
+      <label class="f" for="od-name">Nazwa<input id="od-name" maxlength="40" placeholder="np. karma sucha"></label>
+    </div>
+    <div class="actions"><button class="danger" type="button" id="od-clear">Usuń otwarte</button><span class="sp"></span><button class="ghost" type="button" data-close="od">Anuluj</button><button class="primary" type="submit">Zapisz</button></div>
+  </form>
+</dialog>
+
+<div id="alarm" class="alarm" hidden role="alertdialog" aria-modal="true" aria-labelledby="alTitle">
+  <div class="alin">
+    <p id="alKick"></p>
+    <h2 id="alTitle">Nakarm psa!</h2>
+    <p id="alText"></p>
+    <div class="alb"><button type="button" id="alOk">OK</button><button type="button" id="alAway">Nie ma mnie w domu</button></div>
+  </div>
+</div>
+
+<div id="setup" class="alarm fed setup" hidden>
+  <div class="alin">
+    <h2>Karmienie psa</h2>
+    <p id="setupText"></p>
+    <form id="authForm" hidden>
+      <div class="chips"><button type="button" class="chip" id="tabLogin" aria-pressed="true">Mam konto</button><button type="button" class="chip" id="tabReg" aria-pressed="false">Zakładam konto</button></div>
+      <label class="f" for="au-name" id="au-nameL" hidden>Twoje imię (tak zobaczą Cię domownicy)<input id="au-name" maxlength="40" autocomplete="given-name"></label>
+      <label class="f" for="au-email">E-mail<input id="au-email" type="email" autocomplete="email" required></label>
+      <label class="f" for="au-pass">Hasło (min. 6 znaków)<input id="au-pass" type="password" minlength="6" autocomplete="current-password" required></label>
+      <button class="primary" type="submit" id="au-go" style="min-height:52px">Zaloguj się</button>
+      <button class="ghost" type="button" id="au-forgot" style="border-color:currentColor">Nie pamiętam hasła</button>
+      <p id="au-msg" class="warnx" role="alert"></p>
+    </form>
+    <form id="npForm" hidden>
+      <label class="f" for="np-pass">Nowe hasło<input id="np-pass" type="password" minlength="6" autocomplete="new-password" required></label>
+      <button class="primary" type="submit" style="min-height:52px">Zapisz nowe hasło</button>
+    </form>
+    <form id="houseForm" hidden>
+      <button class="primary" type="button" id="newHouse" style="min-height:56px;font-size:18px">Zakładam nowy dom</button>
+      <p>albo dołącz do domu domownika:</p>
+      <label class="f" for="joinLink">Link zaproszenia albo kod<input id="joinLink" placeholder="https://…#kod=…" autocomplete="off"></label>
+      <div id="joinWho" hidden><p style="margin-bottom:8px">Kim jesteś w tym domu?</p><div class="chips" id="joinMembers"></div></div>
+      <button class="primary" type="submit" id="joinBtn" style="min-height:52px">Dołącz do domu</button>
+      <button class="ghost" type="button" id="logout2" style="border-color:currentColor">Wyloguj się</button>
+      <p id="house-msg" class="warnx" role="alert"></p>
+    </form>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastBtn" hidden>Cofnij</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS=['#e04a2f','#2f6fe0','#0f8f80','#a24fc2','#b8860b','#5e6c7b'];
+const TICK='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const XI='<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+const BODY='M30 106C36 166 62 192 96 194L224 194C258 192 284 166 290 106Z';
+const KC=['#8a4f22','#a8652e','#6f3d19'];
+const LIM=120, DAY=864e5;
+const DEF={dog:'Pies',warn:7,members:[1,2,3,4].map(i=>({id:'m'+i,name:'Osoba '+i,color:COLORS[i-1]})),meals:[{id:'k1',name:'Śniadanie',time:'08:00',grams:150},{id:'k2',name:'Kolacja',time:'18:00',grams:150}]};
+
+const pad=n=>String(n).padStart(2,'0');
+const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseKey=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const hm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const kg=g=>g>=1000?(g/1000).toLocaleString('pl-PL',{maximumFractionDigits:1})+' kg':Math.round(g)+' g';
+const longDate=d=>d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long'});
+const plural=(n,a,b,c)=>{n=Math.abs(n);if(n===1)return a;const t=n%10,h=n%100;return t>=2&&t<=4&&(h<12||h>14)?b:c};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const num=v=>parseFloat(String(v).replace(',','.'));
+
+function norm(d){
+  d=d&&typeof d==='object'?d:{};
+  let members=Array.isArray(d.members)?d.members.filter(m=>m&&m.id).map((m,i)=>({id:String(m.id),name:String(m.name||'Osoba').slice(0,40),color:COLORS.includes(m.color)?m.color:COLORS[i%COLORS.length]})):[];
+  if(!members.length)members=clone(DEF.members);
+  const meals=Array.isArray(d.meals)?d.meals.filter(m=>m&&m.id).map(m=>({id:String(m.id),name:String(m.name||'Posiłek').slice(0,40),time:/^\d\d:\d\d$/.test(m.time)?m.time:'12:00',grams:Math.max(0,Math.round(+m.grams||0))})):clone(DEF.meals);
+  return {tz:String(d.tz||'').slice(0,60),dog:String(d.dog||DEF.dog).slice(0,40),remind:d.remind==null?60:Math.max(0,Math.round(+d.remind||0)),warn:d.warn==null?DEF.warn:Math.max(0,Math.round(+d.warn||0)),members,meals};
+}
+function normP(d){
+  d=d&&typeof d==='object'?d:{};
+  const packs=(Array.isArray(d.packs)?d.packs:[]).filter(p=>p&&p.id).map(p=>({id:String(p.id),name:String(p.name||'').slice(0,40),sizeG:Math.max(0,+p.sizeG||0),count:Math.max(0,Math.floor(+p.count||0))}));
+  const o=d.open;
+  return {packs,open:o&&+o.since?{name:String(o.name||'').slice(0,40),sizeG:Math.max(0,+o.sizeG||0),startG:Math.max(0,+o.startG||0),since:+o.since}:null};
+}
+
+const CFG=window.KARMIENIE_CONFIG||{};
+const configured=!!(CFG.supabaseUrl&&CFG.supabaseKey&&!/TWOJ/.test(CFG.supabaseUrl+CFG.supabaseKey));
+let sbc=null,user=null,inviteCode='',claimed=[],house=null,db=false,ro=false,S=norm(null),sExists=false,P=normP(null),days=new Map(),sinceTs=0,F=[],fromNotif=false;
+const got={s:false,p:false,d:false};
+let me=null;
+
+const member=id=>S.members.find(m=>m.id===id);
+const mealOf=id=>S.meals.find(m=>m.id===id);
+const meals=()=>[...S.meals].sort((a,b)=>a.time.localeCompare(b.time));
+const daily=()=>S.meals.reduce((s,m)=>s+m.grams,0);
+
+function feedings(){
+  const o=[];
+  for(const [k,d] of days){
+    const f=d&&d.feedings;if(!f||typeof f!=='object')continue;
+    for(const [id,e] of Object.entries(f)){if(!e||e.deleted||!+e.at)continue;o.push({...e,id,day:k,at:+e.at,grams:Math.max(0,+e.grams||0)})}
+  }
+  return o.sort((a,b)=>b.at-a.at);
+}
+function dayLabel(k){
+  const now=new Date();if(k===keyOf(now))return'dziś';
+  now.setDate(now.getDate()-1);if(k===keyOf(now))return'wczoraj';
+  return longDate(parseKey(k));
+}
+function whoOf(e){const m=member(e.member);return{name:m?m.name:(e.memberName||'?'),color:m?m.color:'#9a8f80'}}
+
+/* ---------- server (Supabase) ---------- */
+const base=()=>String(CFG.supabaseUrl).replace(/\/+$/,'');
+async function rpc(fn,args){const {data,error}=await sbc.rpc(fn,args||{});if(error)throw error;return data}
+let chain=Promise.resolve(),pending=0,wseq=0,loading=false,lt=0;
+function w(fn){
+  pending++;wseq++;
+  const p=chain.then(async()=>{
+    try{await fn();return true}
+    catch(e){
+      await new Promise(r=>setTimeout(r,800));
+      try{await fn();return true}
+      catch(e2){console.error(e2);toast(navigator.onLine===false?'Brak internetu, nie zapisano.':'Nie udało się zapisać. Spróbuj ponownie.');return false}
+    }finally{pending--;wseq++;scheduleLoad(400)}
+  });
+  chain=p;return p;
+}
+function guard(needLoaded){
+  if(!db){toast(configured?'Najpierw zaloguj się i dołącz do domu.':'Apka nie jest jeszcze skonfigurowana.');return true}
+  if(needLoaded&&!got[needLoaded]){toast('Chwila, wczytuję dane…');return true}
+  return false;
+}
+function localDay(k){if(!days.has(k))days.set(k,{feedings:{},away:{}});const d=days.get(k);d.feedings=d.feedings||{};d.away=d.away||{};return d}
+function addFeeding(e){const k=keyOf(new Date(e.at));localDay(k).feedings[e.id]=e;renderAll();return w(()=>rpc('add_feeding',{p_day:k,p_id:e.id,p_entry:e}))}
+function patchFeeding(day,id,patch){const d=localDay(day);d.feedings[id]={...(d.feedings[id]||{}),...patch};renderAll();return w(()=>rpc('patch_feeding',{p_day:day,p_id:id,p_patch:patch}))}
+function setAway(mid){const k=keyOf(new Date()),d=localDay(k);d.away[mid]={...(d.away[mid]||{}),[me]:Date.now()};renderAll();return w(()=>rpc('set_away',{p_day:k,p_meal:mid}))}
+function savePantry(next,msg,prev){
+  P=normP(next);renderAll();
+  return w(()=>rpc('save_pantry',{p_pantry:next})).then(ok=>{if(ok&&msg)toast(msg,prev?()=>savePantry(prev):null)});
+}
+function saveSettings(next){S=norm(next);sExists=true;renderAll();return w(()=>rpc('save_settings',{p_settings:next}))}
+function applyState(r){
+  house=r.house||null;db=!!house;me=r.me||null;inviteCode=r.invite_code||'';claimed=Array.isArray(r.claimed)?r.claimed:[];
+  sExists=!!r.settings;S=norm(r.settings);P=normP(r.pantry);
+  days=new Map((r.days||[]).map(d=>[String(d.date).slice(0,10),{feedings:d.feedings||{},away:d.away||{}}]));
+}
+async function load(){
+  if(!user||loading)return;loading=true;const seq=wseq;
+  const since=new Date();since.setDate(since.getDate()-LIM);const sk=keyOf(since);
+  try{
+    const r=await rpc('get_state',{p_since:sk});
+    if(seq===wseq&&!pending&&r){
+      applyState(r);sinceTs=parseKey(sk).getTime();got.s=got.p=got.d=true;banner('');renderAll();
+      try{localStorage.setItem('karmienie-cache-'+user.id,JSON.stringify(r))}catch(e){}
+      if(!house)showSetup('house');
+    }
+  }catch(e){console.error(e);banner(navigator.onLine===false?'Brak internetu. Pokazuję ostatnio zapisane dane.':'Nie mogę połączyć się z bazą. Spróbuję ponownie.')}
+  finally{loading=false}
+}
+function scheduleLoad(ms){clearTimeout(lt);lt=setTimeout(load,ms)}
+
+/* ---------- ui bits ---------- */
+let tt=0;
+function toast(msg,action,label){
+  $('#toastMsg').textContent=msg;
+  const b=$('#toastBtn');b.hidden=!action;b.textContent=label||'Cofnij';
+  b.onclick=action?()=>{hideToast();action()}:null;
+  $('#toast').classList.add('on');clearTimeout(tt);tt=setTimeout(hideToast,action?8000:4000);
+}
+function hideToast(){$('#toast').classList.remove('on')}
+function banner(msg){const b=$('#banner');b.textContent=msg;b.hidden=!msg}
+function needWho(){const el=$('#who');el.classList.remove('need');void el.offsetWidth;el.classList.add('need');el.scrollIntoView({block:'center',behavior:'smooth'});toast('Najpierw wybierz, kim jesteś.')}
+
+/* ---------- stock ---------- */
+function eatenSince(ts){
+  let g=0;for(const f of F)if(f.at>=ts)g+=f.grams;
+  if(sinceTs&&ts<sinceTs)g+=(sinceTs-ts)/DAY*daily();
+  return g;
+}
+function stockCalc(){
+  const full=P.packs.reduce((s,p)=>s+p.sizeG*p.count,0);
+  let openLeft=0,over=0;
+  if(P.open){const e=eatenSince(P.open.since);openLeft=Math.max(0,P.open.startG-e);over=Math.max(0,e-P.open.startG)}
+  const total=Math.max(0,openLeft+full-over),d=daily();
+  return{full,openLeft,over,total,days:d>0?total/d:Infinity};
+}
+
+/* ---------- render ---------- */
+function drawBowl(f,label){
+  const h=f>0?12+30*f:0,top=x=>{const t=(x-48)/224;return 106-4*h*t*(1-t)};
+  let k='',i=0;
+  if(h)for(let y=122,r=0;y>106-h+3;y-=6,r++)for(let x=54+(r%2)*7;x<268;x+=13){
+    if(y>=top(x)+4){i++;k+=`<ellipse cx="${x}" cy="${y}" rx="6.4" ry="4.4" fill="${KC[i%3]}" transform="rotate(${(i*47)%70-35} ${x} ${y})"/>`}
+  }
+  const name=S.dog.toUpperCase(),fs=Math.max(13,Math.min(30,330/Math.max(1,name.length)));
+  const svg=$('#bowl');svg.setAttribute('aria-label',label);
+  svg.innerHTML=`<defs><clipPath id="bc"><path d="M48 106A112 18 0 0 0 272 106L272 0L48 0Z"/></clipPath><clipPath id="bb"><path d="${BODY}"/></clipPath></defs>
+<ellipse cx="160" cy="196" rx="140" ry="12" fill="#000" opacity=".16"/>
+<path d="${BODY}" fill="#e04a2f"/>
+<g clip-path="url(#bb)"><path d="M212 100C236 150 240 178 226 200L320 200L320 100Z" fill="#b8341c"/><rect x="0" y="180" width="320" height="20" fill="#000" opacity=".13"/></g>
+<path d="M46 120C54 158 70 176 94 184" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="5" stroke-linecap="round"/>
+<text x="152" y="${(160+fs*.35).toFixed(1)}" text-anchor="middle" font-family="Fredoka,'Nunito Sans',sans-serif" font-weight="700" font-size="${fs.toFixed(1)}" fill="#fff" letter-spacing="1">${esc(name)}</text>
+<ellipse cx="160" cy="106" rx="130" ry="25" fill="#f26a4f"/>
+<ellipse cx="160" cy="106" rx="112" ry="18" fill="#5a1b0e"/>
+<g clip-path="url(#bc)">${h?`<path d="M48 106Q160 ${(106-2*h).toFixed(1)} 272 106A112 18 0 0 1 48 106Z" fill="#6f3d19"/>${k}`:''}</g>
+<path d="M30 106A130 25 0 0 0 290 106" fill="none" stroke="#ff8f75" stroke-width="3" opacity=".7"/>`;
+}
+
+function renderHero(){
+  const now=new Date(),tk=keyOf(now),nowHM=hm(now),today=F.filter(f=>f.day===tk),ms=meals();
+  $('#kicker').textContent=S.dog+' · '+longDate(now);
+  const fedOf=m=>today.filter(f=>f.meal===m.id);
+  const fed=ms.filter(m=>fedOf(m).length).length;
+  let h;
+  if(!ms.length)h='Dodaj posiłki w ustawieniach';
+  else if(fed===ms.length)h='Na dziś wszystko podane';
+  else{const n=ms.find(m=>!fedOf(m).length);h=n.time<=nowHM?`${n.name} czeka od ${n.time}`:`Następny posiłek: ${n.name} o ${n.time}`}
+  $('#status').textContent=h;
+  const l=F[0];
+  $('#last').textContent=l?`Ostatnie karmienie: ${whoOf(l).name}, ${dayLabel(l.day)} o ${hm(l.at)} (${(mealOf(l.meal)||{}).name||l.mealName||'dodatkowo'})`:'Jeszcze nikt nie zapisał karmienia.';
+  {const mm=member(me);$('#meLine').textContent=mm?'Jesteś zalogowany(a) jako: '+mm.name:'';}
+  $('#meals').innerHTML=ms.map(m=>{
+    const fs=fedOf(m),f=fs[0],head=`<div class="mtop"><b>${esc(m.name)}</b><span>${esc(m.time)} · ${m.grams} g</span></div>`;
+    if(f){const w=whoOf(f);return `<div class="meal done">${head}<div class="done-l"><span class="tick">${TICK}</span><span><span class="nm" style="--c:${esc(w.color)}">${esc(w.name)}</span> o ${hm(f.at)}${fs.length>1?`<br><em class="warnx">Zapisane ${fs.length} razy</em>`:''}</span></div><button class="ghost" type="button" data-edit="${esc(f.id)}">Edytuj</button></div>`}
+    const late=m.time<=nowHM;
+    return `<div class="meal${late?' late':''}">${head}<p class="state">${late?'Po czasie, nikt jeszcze nie karmił':'Czeka'}</p>${awayNames(m.id)?`<p class="away">Nie ma w domu: ${esc(awayNames(m.id))}</p>`:''}<button class="feed" type="button" data-feed="${esc(m.id)}"${ro||!db?' disabled':''}>Nakarm teraz</button></div>`;
+  }).join('');
+  $('#extraBtn').disabled=ro||!db;
+  drawBowl(ms.length?fed/ms.length:0,`Miska: podano ${fed} z ${ms.length} posiłków`);
+  $('#firstRun').hidden=!(got.s&&!sExists);
+}
+
+function renderStock(){
+  const d=daily(),st=stockCalc(),has=P.packs.length||P.open,t=$('#stockTitle');
+  t.className='';
+  if(!has){t.textContent='Dodaj zapas karmy';$('#stockSub').textContent='Wpisz opakowania, które macie w domu, a policzę, na ile dni starczy karmy przy Waszych porcjach.'}
+  else if(!d){t.textContent='Zapas: '+kg(st.total);$('#stockSub').textContent='Ustaw porcje w ustawieniach, żeby policzyć, na ile starczy.'}
+  else{
+    const n=Math.floor(st.days),warn=st.days<=S.warn;
+    t.textContent=st.total<=0?'Karma się skończyła':n<1?'Karmy zostało na mniej niż dzień':`Karmy starczy na ${n} ${plural(n,'dzień','dni','dni')}`;
+    if(warn)t.className='warn';
+    const parts=[];
+    if(st.total>0)parts.push('skończy się ok. '+longDate(new Date(Date.now()+st.days*DAY)));
+    parts.push('razem '+kg(st.total),'dziennie '+kg(d),'na miesiąc ok. '+kg(d*30));
+    if(warn)parts.push('czas zamówić karmę');
+    const s=parts.join(' · ');$('#stockSub').textContent=s.charAt(0).toUpperCase()+s.slice(1);
+  }
+  const segs=[];
+  if(P.open){const cap=Math.max(P.open.sizeG,P.open.startG,1);segs.push({w:cap,f:st.openLeft/cap,l:'otwarte · '+kg(st.openLeft)})}
+  for(const p of P.packs)for(let i=0;i<Math.min(p.count,24);i++)segs.push({w:p.sizeG||1,f:1,l:(p.name?p.name+' · ':'')+kg(p.sizeG)});
+  const bb=$('#bagbar');bb.hidden=!segs.length;
+  bb.innerHTML=segs.map(s=>`<div class="bag" style="--w:${s.w};--f:${(Math.min(1,s.f)*100).toFixed(1)}%" title="${esc(s.l)}"><b></b><span>${esc(s.l)}</span></div>`).join('');
+  if(P.open){
+    const o=P.open,cap=Math.max(o.sizeG,o.startG,1);
+    $('#openBox').innerHTML=`<p class="big">${kg(st.openLeft)}</p><p class="muted">${esc(o.name||'Opakowanie')}${o.sizeG?' · '+kg(o.sizeG):''} · liczę od: ${esc(dayLabel(keyOf(new Date(o.since))))}, ${hm(o.since)}</p><div class="mini"><b style="width:${(st.openLeft/cap*100).toFixed(1)}%"></b></div>${st.over>0?`<p class="warnx">To opakowanie już się skończyło (zjedzono ${kg(st.over)} więcej). Otwórz nowe.</p>`:''}<button class="ghost" type="button" id="openBtn">Otwórz nowe albo popraw</button>`;
+  }else{
+    $('#openBox').innerHTML=`<p class="muted" style="margin:0 0 14px">Brak otwartego opakowania. Gdy je otworzysz, apka będzie odejmować każdą zapisaną porcję.</p><button class="primary" type="button" id="openBtn">Otwórz opakowanie</button>`;
+  }
+  $('#packs').innerHTML=P.packs.length?P.packs.map(p=>`<div class="pack${p.count?'':' zero'}"><div><b>${esc(p.name||'Opakowanie')}</b> <span class="muted">${kg(p.sizeG)}</span></div><div class="step"><button type="button" data-pk="${esc(p.id)}" data-d="-1" aria-label="Mniej: ${esc(p.name||'opakowanie')} ${kg(p.sizeG)}">−</button><output>${p.count}</output><button type="button" data-pk="${esc(p.id)}" data-d="1" aria-label="Więcej: ${esc(p.name||'opakowanie')} ${kg(p.sizeG)}">+</button></div><button class="x" type="button" data-rm="${esc(p.id)}" aria-label="Usuń: ${esc(p.name||'opakowanie')} ${kg(p.sizeG)}">${XI}</button></div>`).join(''):'<p class="muted" style="margin:0">Jeszcze nic. Dodaj poniżej, np. worek 12 kg, 2 sztuki.</p>';
+}
+
+function renderHistory(){
+  const tk=keyOf(new Date()),keys=[...new Set([tk,...F.map(f=>f.day)])].sort().reverse().slice(0,7);
+  $('#history').innerHTML=keys.map(k=>{
+    const es=F.filter(f=>f.day===k);
+    return `<div class="day"><h3>${esc(dayLabel(k))}</h3>${es.length?es.map(e=>{const w=whoOf(e),ml=mealOf(e.meal);return `<div class="ent"><time>${hm(e.at)}</time><span>${esc(ml?ml.name:e.mealName||'Dodatkowo')} · ${e.grams} g</span><span class="nm" style="--c:${esc(w.color)}">${esc(w.name)}</span><button type="button" data-edit="${esc(e.id)}">Edytuj</button></div>`}).join(''):'<p class="muted">Jeszcze nic.</p>'}</div>`;
+  }).join('');
+}
+
+function renderStats(){
+  const from=Date.now()-30*DAY,c=new Map();
+  for(const f of F)if(f.at>=from)c.set(f.member,(c.get(f.member)||0)+1);
+  const rows=S.members.map(m=>({m,n:c.get(m.id)||0})).sort((a,b)=>b.n-a.n),max=Math.max(1,...rows.map(r=>r.n));
+  $('#stats').innerHTML=rows.map(r=>`<div class="stat"><div class="sl"><span class="nm" style="--c:${esc(r.m.color)}">${esc(r.m.name)}</span><span>${r.n} ${plural(r.n,'karmienie','karmienia','karmień')}</span></div><div class="track"><b style="--c:${esc(r.m.color)};width:${(r.n/max*100).toFixed(1)}%"></b></div></div>`).join('');
+}
+
+function renderAll(){F=feedings();renderHero();renderStock();renderHistory();renderStats();renderPush();checkAlarm()}
+
+/* ---------- reminder screen ---------- */
+const SNOOZE=30*60e3;
+let alarmMeal=null,linkHandled=false;
+function awayOf(mid){const a=(days.get(keyOf(new Date()))||{}).away;return a&&typeof a==='object'&&a[mid]&&typeof a[mid]==='object'?a[mid]:{}}
+function awayNames(mid){return Object.keys(awayOf(mid)).map(id=>(member(id)||{}).name).filter(Boolean).join(', ')}
+function overdue(){
+  const now=new Date(),tk=keyOf(now),mins=now.getHours()*60+now.getMinutes();
+  return meals().filter(m=>{const [h,mm]=m.time.split(':').map(Number);return mins>=h*60+mm+S.remind&&!F.some(f=>f.day===tk&&f.meal===m.id)});
+}
+function snoozeKey(mid){return'karmienie-snooze-'+keyOf(new Date())+'-'+mid}
+function checkAlarm(){
+  if(!(got.s&&got.d&&sExists))return;
+  const fromLink=!linkHandled&&(fromNotif||location.hash==='#przypomnienie');
+  if(fromLink){linkHandled=true;fromNotif=false}
+  const el=$('#alarm');
+  if(alarmMeal&&!el.hidden&&F.some(f=>f.day===keyOf(new Date())&&f.meal===alarmMeal.id)){showFed(alarmMeal);return}
+  const m=overdue().find(m=>!(me&&awayOf(m.id)[me]));
+  if(m){
+    let until=0;try{until=+localStorage.getItem(snoozeKey(m.id))||0}catch(e){}
+    if(fromLink||Date.now()>until)showAlarm(m);
+  }else if(fromLink)showFed(null);
+}
+function showAlarm(m){
+  const el=$('#alarm');if(!el.hidden&&alarmMeal&&alarmMeal.id===m.id&&!el.classList.contains('fed'))return;
+  alarmMeal=m;el.classList.remove('fed');
+  $('#alKick').textContent=`${m.name} (pora: ${m.time}): nikt jeszcze nie karmił`;
+  $('#alTitle').textContent=`Nakarm psa!`;
+  const aw=awayNames(m.id);
+  $('#alText').textContent=`${S.dog} czeka na ${m.grams} g.`+(aw?` Nie ma w domu: ${aw}.`:'');
+  $('#alOk').textContent='OK, karmię';$('#alAway').hidden=false;
+  el.hidden=false;$('#alOk').focus();
+}
+function showFed(m){
+  const tk=keyOf(new Date()),f=F.find(x=>x.day===tk&&(!m||x.meal===m.id)),el=$('#alarm');
+  alarmMeal=null;el.classList.add('fed');
+  $('#alKick').textContent=S.dog;
+  $('#alTitle').textContent='Pies jest już nakarmiony';
+  $('#alText').textContent=f?`${whoOf(f).name} nakarmił(a) o ${hm(f.at)} (${(mealOf(f.meal)||{}).name||f.mealName||'dodatkowo'}).`:'Na razie nic nie trzeba robić.';
+  $('#alOk').textContent='Super';$('#alAway').hidden=true;
+  el.hidden=false;$('#alOk').focus();
+}
+function hideAlarm(){$('#alarm').hidden=true}
+$('#alOk').addEventListener('click',ev=>{
+  ev.stopPropagation();
+  const m=alarmMeal;hideAlarm();
+  if(!m)return;
+  try{localStorage.setItem(snoozeKey(m.id),String(Date.now()+SNOOZE))}catch(e){}
+  const b=document.querySelector(`[data-feed="${CSS.escape(m.id)}"]`);
+  if(b){b.scrollIntoView({block:'center',behavior:'smooth'});b.focus({preventScroll:true})}
+});
+$('#alAway').addEventListener('click',ev=>{
+  ev.stopPropagation();
+  const m=alarmMeal;
+  if(!member(me)){hideAlarm();needWho();return}
+  if(!m||guard())return;
+  hideAlarm();
+  setAway(m.id).then(ok=>ok&&toast(`Zapisano: nie ma Cię w domu (${m.name}).`));
+});
+window.addEventListener('hashchange',()=>{linkHandled=false;checkAlarm()});
+
+/* ---------- actions ---------- */
+function feed(mid,btn){
+  if(guard())return;
+  const mem=member(me);if(!mem){needWho();return}
+  const m=mealOf(mid);if(!m)return;
+  btn.disabled=true;
+  const e={id:uid(),at:Date.now(),member:mem.id,memberName:mem.name,meal:m.id,mealName:m.name,grams:m.grams};
+  addFeeding(e).then(ok=>{
+    if(ok)toast(`Zapisano: ${m.name}, ${mem.name}, ${hm(e.at)}`,()=>patchFeeding(keyOf(new Date(e.at)),e.id,{deleted:true}));
+    renderHero();
+  });
+}
+
+let edCtx=null,edTouched=false;
+function openEdit(entry){
+  if(guard())return;
+  edCtx=entry;edTouched=false;
+  $('#edTitle').textContent=entry?'Edytuj karmienie':'Dodatkowa porcja';
+  const t=entry?new Date(entry.at):new Date();
+  $('#ed-time').value=pad(t.getHours())+':'+pad(t.getMinutes());
+  $('#ed-grams').value=entry?entry.grams:(S.meals.length?Math.round(daily()/S.meals.length):100);
+  const mems=[...S.members];if(entry&&!member(entry.member))mems.push({id:entry.member,name:entry.memberName||'?'});
+  $('#ed-member').innerHTML=mems.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+  $('#ed-member').value=entry?entry.member:(member(me)?me:S.members[0].id);
+  const opts=meals().map(m=>({id:m.id,name:m.name}));
+  if(entry&&entry.meal!=='extra'&&!mealOf(entry.meal))opts.push({id:entry.meal,name:entry.mealName||'Posiłek'});
+  opts.push({id:'extra',name:'Dodatkowo'});
+  $('#ed-meal').innerHTML=opts.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+  $('#ed-meal').value=entry?entry.meal:'extra';
+  $('#ed-del').hidden=!entry;
+  $('#ed').showModal();
+}
+$('#ed-time').addEventListener('input',()=>{edTouched=true});
+$('#edForm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const mid=$('#ed-member').value,mem=member(mid)||{id:mid,name:edCtx?edCtx.memberName:'?'};
+  const meal=$('#ed-meal').value,ml=mealOf(meal);
+  const mealName=ml?ml.name:meal==='extra'?'Dodatkowo':(edCtx&&edCtx.mealName)||'Posiłek';
+  const grams=Math.max(0,Math.round(num($('#ed-grams').value)||0));
+  const [hh,mm]=($('#ed-time').value||'00:00').split(':').map(Number);
+  $('#ed').close();
+  if(edCtx){
+    let at=edCtx.at;if(edTouched){const b=parseKey(edCtx.day);b.setHours(hh,mm,0,0);at=b.getTime()}
+    patchFeeding(edCtx.day,edCtx.id,{at,member:mem.id,memberName:mem.name,meal,mealName,grams}).then(ok=>ok&&toast('Zapisano zmiany.'));
+  }else{
+    let at=Date.now();if(edTouched){const b=new Date();b.setHours(hh,mm,0,0);at=b.getTime()}
+    const e={id:uid(),at,member:mem.id,memberName:mem.name,meal,mealName,grams};
+    addFeeding(e).then(ok=>ok&&toast(`Zapisano: ${mealName}, ${grams} g, ${mem.name}`,()=>patchFeeding(keyOf(new Date(at)),e.id,{deleted:true})));
+  }
+});
+$('#ed-del').addEventListener('click',()=>{
+  const c=edCtx;$('#ed').close();if(!c)return;
+  patchFeeding(c.day,c.id,{deleted:true}).then(ok=>ok&&toast('Usunięto wpis.',()=>patchFeeding(c.day,c.id,{deleted:false})));
+});
+
+function stepPack(id,d){
+  if(guard('p'))return;
+  const n=clone(P),p=n.packs.find(x=>x.id===id);if(!p)return;
+  p.count=Math.max(0,p.count+d);savePantry(n);
+}
+function rmPack(id){
+  if(guard('p'))return;
+  const n=clone(P),p=n.packs.find(x=>x.id===id);if(!p)return;
+  n.packs=n.packs.filter(x=>x.id!==id);
+  savePantry(n,`Usunięto: ${p.name||'opakowanie'} ${kg(p.sizeG)}`,clone(P));
+}
+$('#addPack').addEventListener('submit',ev=>{
+  ev.preventDefault();if(guard('p'))return;
+  const name=$('#ap-name').value.trim(),g=Math.round(num($('#ap-kg').value)*1000),c=Math.max(1,Math.floor(num($('#ap-n').value)||1));
+  if(!(g>0))return;
+  const n=clone(P),same=n.packs.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.sizeG===g);
+  if(same)same.count+=c;else n.packs.push({id:'p'+uid(),name,sizeG:g,count:c});
+  savePantry(n,`Dodano: ${name||'opakowanie'} ${kg(g)} × ${c}`,clone(P));
+  $('#ap-name').value='';$('#ap-kg').value='';$('#ap-n').value='1';
+});
+function openOpenDlg(){
+  if(guard('p'))return;
+  const av=P.packs.filter(p=>p.count>0);
+  $('#od-packs').innerHTML=av.length?av.map(p=>`<button class="chip" type="button" data-open="${esc(p.id)}">${esc(p.name||'Opakowanie')} · ${kg(p.sizeG)}</button>`).join(''):'<p class="muted">Brak pełnych opakowań w zapasie.</p>';
+  $('#od-kg').value='';$('#od-name').value=P.open?P.open.name:'';
+  $('#od-clear').hidden=!P.open;
+  $('#od').showModal();
+}
+function openFromPack(id){
+  const st=stockCalc(),n=clone(P),p=n.packs.find(x=>x.id===id);if(!p||!p.count)return;
+  p.count--;
+  n.open={name:p.name,sizeG:p.sizeG,startG:Math.max(0,p.sizeG-st.over),since:Date.now()};
+  $('#od').close();
+  savePantry(n,`Otwarto: ${p.name||'opakowanie'} ${kg(p.sizeG)}`,clone(P));
+}
+$('#odForm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const v=num($('#od-kg').value);
+  if(!(v>=0)){$('#od').close();return}
+  const g=Math.round(v*1000),n=clone(P),name=$('#od-name').value.trim();
+  n.open={name:name||(P.open?P.open.name:''),sizeG:P.open&&P.open.sizeG>=g?P.open.sizeG:g,startG:g,since:Date.now()};
+  $('#od').close();
+  savePantry(n,`W otwartym opakowaniu: ${kg(g)}`,clone(P));
+});
+$('#od-clear').addEventListener('click',()=>{
+  const n=clone(P);n.open=null;$('#od').close();
+  savePantry(n,'Usunięto otwarte opakowanie',clone(P));
+});
+
+/* ---------- settings ---------- */
+let draft=null;
+function openSettings(){
+  if(guard('s'))return;
+  draft=clone(S);renderDraft();
+  $('#s-invite').value=inviteLink();$('#s-share').hidden=!navigator.share;
+  $('#set').showModal();
+}
+function renderDraft(){
+  $('#s-dog').value=draft.dog;$('#s-warn').value=draft.warn;$('#s-remind').value=draft.remind;
+  $('#s-members').innerHTML=draft.members.map((m,i)=>`<div class="srow"><button class="dot" type="button" data-col="${i}" style="--c:${esc(m.color)}" aria-label="Zmień kolor: ${esc(m.name)}"></button><input id="s-m-${esc(m.id)}" data-mi="${i}" value="${esc(m.name)}" maxlength="40" aria-label="Imię domownika"><button class="x" type="button" data-mrm="${i}" aria-label="Usuń: ${esc(m.name)}"${draft.members.length<2||claimed.includes(m.id)?' disabled title="Ta osoba ma konto"':''}>${XI}</button></div>`).join('');
+  $('#s-meals').innerHTML=draft.meals.length?draft.meals.map((m,i)=>`<div class="mrow"><input class="mn" id="s-k-${esc(m.id)}-n" data-ki="${i}" data-kf="name" value="${esc(m.name)}" maxlength="40" aria-label="Nazwa posiłku"><input type="time" id="s-k-${esc(m.id)}-t" data-ki="${i}" data-kf="time" value="${esc(m.time)}" aria-label="Godzina: ${esc(m.name)}"><span class="g"><input type="number" id="s-k-${esc(m.id)}-g" data-ki="${i}" data-kf="grams" value="${m.grams}" min="0" step="5" inputmode="numeric" aria-label="Porcja w gramach: ${esc(m.name)}">g</span><button class="x" type="button" data-krm="${i}" aria-label="Usuń posiłek: ${esc(m.name)}">${XI}</button></div>`).join(''):'<p class="muted">Brak posiłków.</p>';
+  sumDraft();
+}
+function sumDraft(){
+  const d=draft.meals.reduce((s,m)=>s+(Math.round(num(m.grams))||0),0),n=draft.meals.length;
+  $('#s-daily').textContent=`Dziennie: ${kg(d)} w ${n} ${plural(n,'posiłku','posiłkach','posiłkach')} · na miesiąc ok. ${kg(d*30)}`;
+}
+$('#setForm').addEventListener('input',ev=>{
+  const t=ev.target,d=t.dataset;if(!draft)return;
+  if(t.id==='s-dog')draft.dog=t.value;
+  else if(t.id==='s-warn')draft.warn=t.value;
+  else if(t.id==='s-remind')draft.remind=t.value;
+  else if(d.mi)draft.members[+d.mi].name=t.value;
+  else if(d.ki){draft.meals[+d.ki][d.kf]=t.value;sumDraft()}
+});
+$('#setForm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  draft.dog=draft.dog.trim()||DEF.dog;
+  draft.members.forEach((m,i)=>{m.name=String(m.name).trim()||'Osoba '+(i+1)});
+  draft.meals.forEach(m=>{m.name=String(m.name).trim()||'Posiłek';m.grams=Math.max(0,Math.round(num(m.grams))||0)});
+  draft.warn=Math.max(0,Math.round(num(draft.warn))||0);
+  draft.remind=Math.max(0,Math.round(num(draft.remind))||0);
+  try{draft.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Warsaw'}catch(e){draft.tz='Europe/Warsaw'}
+  const next=norm(draft);
+  $('#set').close();
+  saveSettings(next).then(ok=>ok&&toast('Zapisano ustawienia.'));
+});
+
+/* ---------- events ---------- */
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('button');
+  if(!b){if(ev.target.tagName==='DIALOG')ev.target.close();return}
+  const d=b.dataset;
+  if(d.me){me=d.me;try{localStorage.setItem('karmienie-me',me)}catch(e){}renderHero();renderPush();if(pushSub)syncSub();return}
+  if(d.feed){feed(d.feed,b);return}
+  if(d.edit){const f=F.find(x=>x.id===d.edit);if(f)openEdit(f);return}
+  if(d.pk){stepPack(d.pk,+d.d);return}
+  if(d.rm){rmPack(d.rm);return}
+  if(d.open){openFromPack(d.open);return}
+  if(d.close){$('#'+d.close).close();return}
+  if(d.col){const m=draft.members[+d.col];m.color=COLORS[(COLORS.indexOf(m.color)+1)%COLORS.length];b.style.setProperty('--c',m.color);return}
+  if(d.mrm){if(draft.members.length>1){draft.members.splice(+d.mrm,1);renderDraft()}return}
+  if(d.krm){draft.meals.splice(+d.krm,1);renderDraft();return}
+  switch(b.id){
+    case'setBtn':case'firstBtn':openSettings();break;
+    case'extraBtn':openEdit(null);break;
+    case'openBtn':openOpenDlg();break;
+    case'pushOn':enablePush();break;
+    case'pushOff':disablePush();break;
+    case'pushTest':testPush();break;
+    case'newHouse':newHouse();break;
+    case'tabLogin':authMode(false);break;
+    case'tabReg':authMode(true);break;
+    case'au-forgot':forgot();break;
+    case'logoutBtn':case'logout2':logout();break;
+    case's-copy':copyInvite();break;
+    case's-share':navigator.share({title:'Karmienie psa',text:'Dołącz do naszej apki do karmienia psa:',url:inviteLink()}).catch(()=>{});break;
+    case's-addMember':{const used=draft.members.map(m=>m.color);draft.members.push({id:'m'+uid(),name:'Osoba '+(draft.members.length+1),color:COLORS.find(c=>!used.includes(c))||COLORS[draft.members.length%COLORS.length]});renderDraft();$('#s-members').lastElementChild.querySelector('input').select();break}
+    case's-addMeal':draft.meals.push({id:'k'+uid(),name:'Posiłek',time:'12:00',grams:100});renderDraft();$('#s-meals').lastElementChild.querySelector('input').select();break;
+  }
+});
+
+let lastMin='';
+setInterval(()=>{const m=hm(Date.now());if(m!==lastMin){lastMin=m;renderAll()}},15000);
+
+/* ---------- accounts & house ---------- */
+const inviteLink=()=>location.origin+location.pathname+'#kod='+inviteCode;
+const myName=()=>((user&&user.user_metadata&&user.user_metadata.name)||(user&&user.email||'').split('@')[0]||'').slice(0,40);
+function codeFrom(text){const t=String(text||'');const m=t.match(/kod=([A-Za-z0-9]{16,})/)||t.trim().match(/^([A-Za-z0-9]{16,})$/);return m?m[1]:null}
+let pendingCode=null,joinPick=null,regMode=false;
+function showSetup(kind){
+  $('#setup').hidden=false;
+  $('#authForm').hidden=kind!=='auth';$('#houseForm').hidden=kind!=='house';$('#npForm').hidden=kind!=='newpass';
+  $('#setupText').textContent={
+    config:'Apka nie jest jeszcze połączona z bazą. Uzupełnij plik config.js (instrukcja w README).',
+    auth:pendingCode?'Zaloguj się albo załóż konto, żeby dołączyć do domu.':'Zaloguj się albo załóż konto. Zrobisz to tylko raz na tym telefonie.',
+    house:`Cześć ${myName()}! Załóż nowy dom albo dołącz do domu, do którego zaprosił Cię domownik.`,
+    newpass:'Ustaw nowe hasło.'}[kind]||'';
+  if(kind==='house'&&pendingCode){$('#joinLink').value=inviteLinkFor(pendingCode);previewInvite()}
+}
+const inviteLinkFor=c=>location.origin+location.pathname+'#kod='+c;
+function hideSetup(){$('#setup').hidden=true}
+function authMode(reg){
+  regMode=reg;$('#tabLogin').setAttribute('aria-pressed',!reg);$('#tabReg').setAttribute('aria-pressed',reg);
+  $('#au-nameL').hidden=!reg;$('#au-name').required=reg;
+  $('#au-pass').autocomplete=reg?'new-password':'current-password';
+  $('#au-go').textContent=reg?'Załóż konto':'Zaloguj się';$('#au-msg').textContent='';
+}
+function authErr(e){
+  const m=String(e&&e.message||e);
+  if(/invalid login/i.test(m))return'Zły e-mail albo hasło.';
+  if(/already registered|already exists/i.test(m))return'To konto już istnieje. Zaloguj się.';
+  if(/password/i.test(m)&&/6/.test(m))return'Hasło musi mieć co najmniej 6 znaków.';
+  if(/email not confirmed/i.test(m))return'Najpierw potwierdź e-mail (link w skrzynce).';
+  if(/rate limit/i.test(m))return'Za dużo prób. Spróbuj za kilka minut.';
+  return'Nie udało się: '+m;
+}
+$('#authForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const email=$('#au-email').value.trim(),password=$('#au-pass').value,btn=$('#au-go');
+  btn.disabled=true;$('#au-msg').textContent='';
+  try{
+    if(regMode){
+      const {data,error}=await sbc.auth.signUp({email,password,options:{data:{name:$('#au-name').value.trim()}}});
+      if(error)throw error;
+      if(!data.session){$('#au-msg').textContent='Sprawdź skrzynkę e-mail i kliknij link potwierdzający, potem zaloguj się tutaj.';authMode(false);return}
+      user=data.session.user;
+    }else{
+      const {data,error}=await sbc.auth.signInWithPassword({email,password});
+      if(error)throw error;
+      user=data.user;
+    }
+    $('#au-pass').value='';
+    await afterLogin();
+  }catch(e){$('#au-msg').textContent=authErr(e)}
+  finally{btn.disabled=false}
+});
+async function forgot(){
+  const email=$('#au-email').value.trim();
+  if(!email){$('#au-msg').textContent='Wpisz najpierw swój e-mail.';return}
+  const {error}=await sbc.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+  $('#au-msg').textContent=error?authErr(error):'Wysłałem link do zmiany hasła. Otwórz go na tym telefonie.';
+}
+$('#npForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const {error}=await sbc.auth.updateUser({password:$('#np-pass').value});
+  if(error){toast(authErr(error));return}
+  toast('Hasło zmienione.');$('#np-pass').value='';await afterLogin();
+});
+async function previewInvite(){
+  const c=codeFrom($('#joinLink').value);joinPick=null;
+  if(!c){$('#joinWho').hidden=true;return}
+  try{
+    const r=await rpc('invite_info',{p_code:c});
+    if(!r){$('#house-msg').textContent='Nie znam takiego zaproszenia.';$('#joinWho').hidden=true;return}
+    $('#house-msg').textContent='';
+    const free=Array.isArray(r.free)?r.free:[];
+    $('#joinMembers').innerHTML=free.map(m=>`<button type="button" class="chip" data-pick="${esc(m.id)}" aria-pressed="false">${esc(m.name)}</button>`).join('')+`<button type="button" class="chip" data-pick="" aria-pressed="true">Nowa osoba: ${esc(myName())}</button>`;
+    $('#joinWho').hidden=false;
+  }catch(e){console.error(e)}
+}
+$('#joinLink').addEventListener('input',previewInvite);
+$('#joinMembers').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-pick]');if(!b)return;ev.stopPropagation();
+  joinPick=b.dataset.pick||null;
+  for(const x of $('#joinMembers').children)x.setAttribute('aria-pressed',x===b);
+});
+$('#houseForm').addEventListener('submit',async ev=>{
+  ev.preventDefault();
+  const c=codeFrom($('#joinLink').value);
+  if(!c){$('#house-msg').textContent='Wklej link zaproszenia od domownika.';return}
+  try{await rpc('join_house',{p_code:c,p_member:joinPick,p_name:myName()});pendingCode=null;clearCodeFromUrl();await afterLogin()}
+  catch(e){$('#house-msg').textContent=/bad code/.test(e.message)?'Nie znam takiego zaproszenia.':'Nie udało się dołączyć.'}
+});
+async function newHouse(){
+  let tz='Europe/Warsaw';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||tz}catch(e){}
+  try{await rpc('create_house',{p_name:myName(),p_tz:tz});await afterLogin();if(db)openSettings()}
+  catch(e){console.error(e);$('#house-msg').textContent='Nie udało się założyć domu.'}
+}
+async function copyInvite(){
+  try{await navigator.clipboard.writeText(inviteLink());toast('Skopiowano link.')}
+  catch(e){$('#s-invite').select();toast('Zaznaczyłem link, skopiuj go ręcznie.')}
+}
+function clearCodeFromUrl(){if(/kod=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)}
+async function afterLogin(){
+  got.s=got.p=got.d=false;
+  await load();
+  if(!got.s){banner('Nie mogę połączyć się z bazą. Spróbuję ponownie.');return}
+  if(!house){showSetup('house');return}
+  if(pendingCode&&$('#setup').hidden===false){/* already in a house: ignore invite */}
+  pendingCode=null;clearCodeFromUrl();
+  hideSetup();renderAll();initPush();
+}
+async function logout(){
+  try{if(pushSub){const ep=pushSub.endpoint;await rpc('delete_sub',{p_endpoint:ep}).catch(()=>{});await pushSub.unsubscribe().catch(()=>{});pushSub=null}}catch(e){}
+  try{$('#set').open&&$('#set').close()}catch(e){}
+  await sbc.auth.signOut().catch(()=>{});
+  user=null;house=null;db=false;me=null;days=new Map();S=norm(null);P=normP(null);sExists=false;got.s=got.p=got.d=false;
+  renderAll();authMode(false);showSetup('auth');
+}
+
+/* ---------- push notifications ---------- */
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const perm=()=>'Notification' in window?Notification.permission:'default';
+let swReg=null,pushSub=null;
+function b64uToBytes(x){x=x.replace(/-/g,'+').replace(/_/g,'/');const b=atob(x+'='.repeat((4-x.length%4)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))}
+async function initPush(){
+  if('serviceWorker' in navigator&&!swReg){
+    try{swReg=await navigator.serviceWorker.register('sw.js')}catch(e){console.error(e)}
+  }
+  if(swReg&&'PushManager' in window){try{pushSub=await swReg.pushManager.getSubscription()}catch(e){}}
+  if(pushSub&&perm()==='granted')syncSub();
+  renderPush();
+}
+function renderPush(){
+  const box=$('#pushBox');if(!db){box.hidden=true;return}
+  box.hidden=false;
+  const on=!!pushSub&&perm()==='granted',mem=member(me);
+  let t;
+  if(!pushSupported())t=isIOS&&!standalone?'Na iPhonie: w Safari stuknij Udostępnij, potem „Do ekranu początkowego”, i otwórz apkę z ikonki. Wtedy włączysz powiadomienia.':'Ta przeglądarka nie obsługuje powiadomień.';
+  else if(perm()==='denied')t='Powiadomienia są zablokowane. Odblokuj je w ustawieniach telefonu dla tej apki.';
+  else if(on)t='Powiadomienia włączone na tym telefonie'+(mem?' dla: '+mem.name:'')+'.';
+  else t='Włącz powiadomienia, żeby telefon przypominał o karmieniu.';
+  $('#pushText').textContent=t;
+  $('#pushOn').hidden=on||!pushSupported()||perm()==='denied';
+  $('#pushTest').hidden=!on;$('#pushOff').hidden=!on;
+}
+function syncSub(){
+  if(!pushSub||!db)return Promise.resolve(false);
+  const j=pushSub.toJSON();
+  return w(()=>rpc('save_sub',{p_endpoint:j.endpoint,p_sub:j}));
+}
+async function enablePush(){
+  if(!CFG.vapidPublicKey){toast('Brak klucza powiadomień w config.js.');return}
+  try{
+    const p=await Notification.requestPermission();
+    if(p!=='granted'){renderPush();return}
+    if(!swReg)swReg=await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    pushSub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uToBytes(CFG.vapidPublicKey)});
+    if(await syncSub())toast('Powiadomienia włączone.');
+  }catch(e){console.error(e);toast('Nie udało się włączyć powiadomień.')}
+  renderPush();
+}
+async function disablePush(){
+  if(!pushSub)return;
+  const ep=pushSub.endpoint;
+  try{await pushSub.unsubscribe()}catch(e){}
+  pushSub=null;renderPush();
+  if(await w(()=>rpc('delete_sub',{p_endpoint:ep})))toast('Powiadomienia wyłączone na tym telefonie.');
+}
+async function testPush(){
+  if(!pushSub)return;
+  try{
+    const {data:{session}}=await sbc.auth.getSession();
+    const r=await fetch(base()+'/functions/v1/remind',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseKey,Authorization:'Bearer '+(session&&session.access_token)},body:JSON.stringify({test:true,endpoint:pushSub.endpoint})});
+    toast(r.ok?'Wysłano. Powiadomienie powinno przyjść za chwilę.':'Nie udało się wysłać ('+r.status+').');
+  }catch(e){toast('Nie udało się wysłać.')}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{
+  if(e.data&&e.data.type==='alarm'){fromNotif=true;linkHandled=false;load();checkAlarm()}
+});
+
+setInterval(()=>{if(document.visibilityState==='visible')load()},15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+window.addEventListener('online',()=>load());
+
+async function boot(){
+  const q=new URLSearchParams(location.search);
+  if(q.has('alarm')){fromNotif=true;history.replaceState(null,'',location.pathname+location.hash)}
+  pendingCode=codeFrom(location.hash);
+  if(!configured||!window.supabase){renderAll();showSetup('config');if(configured)$('#setupText').textContent='Nie mogę wczytać biblioteki logowania. Sprawdź internet i odśwież.';return}
+  sbc=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'karmienie-auth'}});
+  sbc.auth.onAuthStateChange((ev,session)=>{
+    if(ev==='PASSWORD_RECOVERY'){user=session&&session.user;showSetup('newpass')}
+    else if(ev==='SIGNED_OUT'){user=null}
+    else if(session)user=session.user;
+  });
+  const {data:{session}}=await sbc.auth.getSession();
+  user=session&&session.user||null;
+  if(user){try{const c=JSON.parse(localStorage.getItem('karmienie-cache-'+user.id)||'null');if(c&&c.house)applyState(c)}catch(e){}}
+  renderAll();
+  if(!user){authMode(!!pendingCode);showSetup('auth');return}
+  if(!$('#npForm').hidden)return;
+  await afterLogin();
+}
+boot();
+}
+</script>
+</body>
+</html>
