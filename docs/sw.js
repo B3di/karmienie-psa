@@ -1,5 +1,5 @@
 // Karmienie psa: service worker (powiadomienia + działanie bez internetu).
-const CACHE = 'karmienie-v8';
+const CACHE = 'karmienie-v9';
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', LIB];
 

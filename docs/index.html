@@ -36,6 +36,7 @@ input,select{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border
 .primary{background:var(--ink);color:var(--bg);font-weight:800}
 .ghost{border:1.5px solid var(--line);font-weight:700;font-size:15px}
 .x{width:44px;padding:0;display:grid;place-items:center;color:var(--muted)}
+.chip .x{width:32px;height:32px;min-height:32px;margin-right:-10px;background:none;border:0}
 .nm{display:inline-flex;align-items:center;gap:7px;font-weight:800}
 .nm::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
 
@@ -238,6 +239,10 @@ dialog h3{font-size:19px;margin-top:8px}
     <div class="list" id="s-meals"></div>
     <div><button class="ghost" type="button" id="s-addMeal">Dodaj posiłek</button></div>
     <p class="total" id="s-daily"></p>
+    <h3>Karmy</h3>
+    <p class="muted">Przy każdym karmieniu wybiera się jedną z nich.</p>
+    <div class="chips" id="s-foods"></div>
+    <div class="row2"><label class="f" for="s-foodNew">Nowa karma<input id="s-foodNew" maxlength="40" placeholder="np. Brit sucha"></label><div class="f" style="align-self:end"><button class="ghost" type="button" id="s-addFood">Dodaj karmę</button></div></div>
     <h3>Przypomnienia</h3>
     <label class="chk" for="s-muteAll"><input type="checkbox" id="s-muteAll">Wyłącz przypomnienia dla wszystkich</label>
     <p class="muted">Kto dostaje przypomnienia:</p>
@@ -263,7 +268,19 @@ dialog h3{font-size:19px;margin-top:8px}
     </div>
     <label class="f" for="ed-member">Kto nakarmił<select id="ed-member"></select></label>
     <label class="f" for="ed-meal">Posiłek<select id="ed-meal"></select></label>
+    <label class="f" for="ed-food">Karma<select id="ed-food"></select></label>
     <div class="actions"><button class="danger" type="button" id="ed-del">Usuń wpis</button><span class="sp"></span><button class="ghost" type="button" data-close="ed">Anuluj</button><button class="primary" type="submit">Zapisz</button></div>
+  </form>
+</dialog>
+
+<dialog id="fd" aria-labelledby="fdTitle">
+  <form id="fdForm">
+    <h2 id="fdTitle">Jaką karmę dajesz?</h2>
+    <p class="muted" id="fdSub"></p>
+    <div class="chips" id="fd-list"></div>
+    <label class="f" for="fd-new">Inna karma<input id="fd-new" maxlength="40" placeholder="np. Brit sucha"></label>
+    <p class="warnx" id="fd-err" hidden>Wybierz karmę albo wpisz jej nazwę.</p>
+    <div class="actions"><span class="sp"></span><button class="ghost" type="button" data-close="fd">Anuluj</button><button class="primary" type="submit">Zapisz karmienie</button></div>
   </form>
 </dialog>
 
@@ -350,7 +367,8 @@ function norm(d){
   let members=Array.isArray(d.members)?d.members.filter(m=>m&&m.id).map((m,i)=>({id:String(m.id),name:String(m.name||'Osoba').slice(0,40),color:COLORS.includes(m.color)?m.color:COLORS[i%COLORS.length]})):[];
   if(!members.length)members=clone(DEF.members);
   const meals=Array.isArray(d.meals)?d.meals.filter(m=>m&&m.id).map(m=>({id:String(m.id),name:String(m.name||'Posiłek').slice(0,40),time:/^\d\d:\d\d$/.test(m.time)?m.time:'12:00',wtime:/^\d\d:\d\d$/.test(m.wtime)?m.wtime:'',grams:Math.max(0,Math.round(+m.grams||0))})):clone(DEF.meals);
-  return {muteAll:!!d.muteAll,muted:Array.isArray(d.muted)?d.muted.map(String):[],tz:String(d.tz||'').slice(0,60),dog:String(d.dog||DEF.dog).slice(0,40),remind:d.remind==null?60:Math.max(0,Math.round(+d.remind||0)),warn:d.warn==null?DEF.warn:Math.max(0,Math.round(+d.warn||0)),members,meals};
+  const foods=[...new Set((Array.isArray(d.foods)?d.foods:[]).map(x=>String(x||'').trim().slice(0,40)).filter(Boolean))];
+  return {foods,muteAll:!!d.muteAll,muted:Array.isArray(d.muted)?d.muted.map(String):[],tz:String(d.tz||'').slice(0,60),dog:String(d.dog||DEF.dog).slice(0,40),remind:d.remind==null?60:Math.max(0,Math.round(+d.remind||0)),warn:d.warn==null?DEF.warn:Math.max(0,Math.round(+d.warn||0)),members,meals};
 }
 function normP(d){
   d=d&&typeof d==='object'?d:{};
@@ -455,6 +473,9 @@ function eatenSince(ts){
   if(sinceTs&&ts<sinceTs)g+=(sinceTs-ts)/DAY*daily();
   return g;
 }
+function foodList(){return [...new Set([...S.foods,...P.packs.map(p=>p.name.trim()),P.open?P.open.name.trim():''].filter(Boolean))]}
+function lastFood(mid){const f=F.find(f=>f.food&&f.meal===mid)||F.find(f=>f.food);return f?f.food:''}
+const foodTxt=e=>e.food?' · '+esc(e.food):'';
 function stockCalc(){
   const full=P.packs.reduce((s,p)=>s+p.sizeG*p.count,0);
   let openLeft=0,over=0;
@@ -495,11 +516,11 @@ function renderHero(){
   else{const n=ms.find(m=>!fedOf(m).length),nt=mealTime(n,now);h=nt<=nowHM?`${n.name} czeka od ${nt}`:`Następny posiłek: ${n.name} o ${nt}`}
   $('#status').textContent=h;
   const l=F[0];
-  $('#last').textContent=l?`Ostatnie karmienie: ${whoOf(l).name}, ${dayLabel(l.day)} o ${hm(l.at)} (${(mealOf(l.meal)||{}).name||l.mealName||'dodatkowo'})`:'Jeszcze nikt nie zapisał karmienia.';
+  $('#last').textContent=l?`Ostatnie karmienie: ${whoOf(l).name}, ${dayLabel(l.day)} o ${hm(l.at)} (${(mealOf(l.meal)||{}).name||l.mealName||'dodatkowo'}${l.food?', '+l.food:''})`:'Jeszcze nikt nie zapisał karmienia.';
   {const mm=member(me);$('#meLine').textContent=mm?'Jesteś zalogowany(a) jako: '+mm.name:'';}
   $('#meals').innerHTML=ms.map(m=>{
     const fs=fedOf(m),f=fs[0],mt=mealTime(m,now),head=`<div class="mtop"><b>${esc(m.name)}</b><span>${esc(mt)}${isWeekend(now)&&m.wtime&&m.wtime!==m.time?' (weekend)':''} · ${m.grams} g</span></div>`;
-    if(f){const w=whoOf(f);return `<div class="meal done">${head}<div class="done-l"><span class="tick">${TICK}</span><span><span class="nm" style="--c:${esc(w.color)}">${esc(w.name)}</span> o ${hm(f.at)}${fs.length>1?`<br><em class="warnx">Zapisane ${fs.length} razy</em>`:''}</span></div><button class="ghost" type="button" data-edit="${esc(f.id)}">Edytuj</button></div>`}
+    if(f){const w=whoOf(f);return `<div class="meal done">${head}<div class="done-l"><span class="tick">${TICK}</span><span><span class="nm" style="--c:${esc(w.color)}">${esc(w.name)}</span> o ${hm(f.at)}${foodTxt(f)}${fs.length>1?`<br><em class="warnx">Zapisane ${fs.length} razy</em>`:''}</span></div><button class="ghost" type="button" data-edit="${esc(f.id)}">Edytuj</button></div>`}
     const late=mt<=nowHM;
     return `<div class="meal${late?' late':''}">${head}<p class="state">${late?'Po czasie, nikt jeszcze nie karmił':'Czeka'}</p>${awayNames(m.id)?`<p class="away">Nie ma w domu: ${esc(awayNames(m.id))}</p>`:''}<button class="feed" type="button" data-feed="${esc(m.id)}"${ro||!db?' disabled':''}>Nakarm teraz</button></div>`;
   }).join('');
@@ -541,7 +562,7 @@ function renderHistory(){
   const tk=keyOf(new Date()),keys=[...new Set([tk,...F.map(f=>f.day)])].sort().reverse().slice(0,7);
   $('#history').innerHTML=keys.map(k=>{
     const es=F.filter(f=>f.day===k);
-    return `<div class="day"><h3>${esc(dayLabel(k))}</h3>${es.length?es.map(e=>{const w=whoOf(e),ml=mealOf(e.meal);return `<div class="ent"><time>${hm(e.at)}</time><span>${esc(ml?ml.name:e.mealName||'Dodatkowo')} · ${e.grams} g</span><span class="nm" style="--c:${esc(w.color)}">${esc(w.name)}</span><button type="button" data-edit="${esc(e.id)}">Edytuj</button></div>`}).join(''):'<p class="muted">Jeszcze nic.</p>'}</div>`;
+    return `<div class="day"><h3>${esc(dayLabel(k))}</h3>${es.length?es.map(e=>{const w=whoOf(e),ml=mealOf(e.meal);return `<div class="ent"><time>${hm(e.at)}</time><span>${esc(ml?ml.name:e.mealName||'Dodatkowo')} · ${e.grams} g${foodTxt(e)}</span><span class="nm" style="--c:${esc(w.color)}">${esc(w.name)}</span><button type="button" data-edit="${esc(e.id)}">Edytuj</button></div>`}).join(''):'<p class="muted">Jeszcze nic.</p>'}</div>`;
   }).join('');
 }
 
@@ -620,13 +641,36 @@ function feed(mid,btn){
   if(guard())return;
   const mem=member(me);if(!mem){needWho();return}
   const m=mealOf(mid);if(!m)return;
-  btn.disabled=true;
-  const e={id:uid(),at:Date.now(),member:mem.id,memberName:mem.name,meal:m.id,mealName:m.name,grams:m.grams};
+  fdCtx={m,mem,btn};fdPick=lastFood(m.id);
+  $('#fdSub').textContent=`${m.name} · ${m.grams} g · ${mem.name}`;
+  $('#fd-new').value='';$('#fd-err').hidden=true;
+  renderFoodPick();
+  $('#fd').showModal();
+}
+let fdCtx=null,fdPick='';
+function renderFoodPick(){
+  const l=foodList();if(fdPick&&!l.includes(fdPick))l.unshift(fdPick);
+  $('#fd-list').innerHTML=l.length?l.map(n=>`<button class="chip" type="button" data-fpick="${esc(n)}" aria-pressed="${n===fdPick}">${esc(n)}</button>`).join(''):'<p class="muted" style="margin:0">Nie ma jeszcze żadnej karmy. Wpisz jej nazwę poniżej.</p>';
+}
+$('#fd-list').addEventListener('click',ev=>{const b=ev.target.closest('[data-fpick]');if(!b)return;fdPick=b.dataset.fpick;$('#fd-new').value='';$('#fd-err').hidden=true;renderFoodPick()});
+$('#fd-new').addEventListener('input',()=>{if($('#fd-new').value.trim()){fdPick='';renderFoodPick()}$('#fd-err').hidden=true});
+function rememberFood(name){
+  if(!name||S.foods.includes(name)||!sExists)return;
+  const n=clone(S);n.foods.push(name);saveSettings(norm(n));
+}
+$('#fdForm').addEventListener('submit',ev=>{
+  ev.preventDefault();
+  const food=($('#fd-new').value.trim()||fdPick).slice(0,40);
+  if(!food){$('#fd-err').hidden=false;return}
+  const c=fdCtx;$('#fd').close();if(!c)return;
+  const {m,mem,btn}=c;btn.disabled=true;
+  rememberFood(food);
+  const e={id:uid(),at:Date.now(),member:mem.id,memberName:mem.name,meal:m.id,mealName:m.name,grams:m.grams,food};
   addFeeding(e).then(ok=>{
-    if(ok)toast(`Zapisano: ${m.name}, ${mem.name}, ${hm(e.at)}`,()=>patchFeeding(keyOf(new Date(e.at)),e.id,{deleted:true}));
+    if(ok)toast(`Zapisano: ${m.name}, ${food}, ${mem.name}`,()=>patchFeeding(keyOf(new Date(e.at)),e.id,{deleted:true}));
     renderHero();
   });
-}
+});
 
 let edCtx=null,edTouched=false;
 function openEdit(entry){
@@ -644,6 +688,9 @@ function openEdit(entry){
   opts.push({id:'extra',name:'Dodatkowo'});
   $('#ed-meal').innerHTML=opts.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
   $('#ed-meal').value=entry?entry.meal:'extra';
+  const fl=foodList(),cur=entry?entry.food||'':lastFood('extra');if(cur&&!fl.includes(cur))fl.unshift(cur);
+  $('#ed-food').innerHTML=(entry&&!entry.food?'<option value="">(nie podano)</option>':'')+fl.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'<option value="__new">Inna… (wpisz)</option>';
+  $('#ed-food').value=cur||(fl[0]||'__new');
   $('#ed-del').hidden=!entry;
   $('#ed').showModal();
 }
@@ -654,14 +701,17 @@ $('#edForm').addEventListener('submit',ev=>{
   const meal=$('#ed-meal').value,ml=mealOf(meal);
   const mealName=ml?ml.name:meal==='extra'?'Dodatkowo':(edCtx&&edCtx.mealName)||'Posiłek';
   const grams=Math.max(0,Math.round(num($('#ed-grams').value)||0));
+  let food=$('#ed-food').value;
+  if(food==='__new'){food=(prompt('Nazwa karmy:')||'').trim().slice(0,40);if(!food)return}
+  rememberFood(food);
   const [hh,mm]=($('#ed-time').value||'00:00').split(':').map(Number);
   $('#ed').close();
   if(edCtx){
     let at=edCtx.at;if(edTouched){const b=parseKey(edCtx.day);b.setHours(hh,mm,0,0);at=b.getTime()}
-    patchFeeding(edCtx.day,edCtx.id,{at,member:mem.id,memberName:mem.name,meal,mealName,grams}).then(ok=>ok&&toast('Zapisano zmiany.'));
+    patchFeeding(edCtx.day,edCtx.id,{at,member:mem.id,memberName:mem.name,meal,mealName,grams,food}).then(ok=>ok&&toast('Zapisano zmiany.'));
   }else{
     let at=Date.now();if(edTouched){const b=new Date();b.setHours(hh,mm,0,0);at=b.getTime()}
-    const e={id:uid(),at,member:mem.id,memberName:mem.name,meal,mealName,grams};
+    const e={id:uid(),at,member:mem.id,memberName:mem.name,meal,mealName,grams,food};
     addFeeding(e).then(ok=>ok&&toast(`Zapisano: ${mealName}, ${grams} g, ${mem.name}`,()=>patchFeeding(keyOf(new Date(at)),e.id,{deleted:true})));
   }
 });
@@ -732,8 +782,13 @@ function renderDraft(){
   $('#s-members').innerHTML=draft.members.map((m,i)=>`<div class="srow"><button class="dot" type="button" data-col="${i}" style="--c:${esc(m.color)}" aria-label="Zmień kolor: ${esc(m.name)}"></button><input id="s-m-${esc(m.id)}" data-mi="${i}" value="${esc(m.name)}" maxlength="40" aria-label="Imię domownika"><button class="x" type="button" data-mrm="${i}" aria-label="Usuń: ${esc(m.name)}"${draft.members.length<2||claimed.includes(m.id)?' disabled title="Ta osoba ma konto"':''}>${XI}</button></div>`).join('');
   $('#s-meals').innerHTML=draft.meals.length?draft.meals.map((m,i)=>`<div class="mrow"><input class="mn" id="s-k-${esc(m.id)}-n" data-ki="${i}" data-kf="name" value="${esc(m.name)}" maxlength="40" aria-label="Nazwa posiłku"><label class="tl" for="s-k-${esc(m.id)}-t">Pn–Pt<input type="time" id="s-k-${esc(m.id)}-t" data-ki="${i}" data-kf="time" value="${esc(m.time)}"></label><label class="tl" for="s-k-${esc(m.id)}-w">Sb–Nd<input type="time" id="s-k-${esc(m.id)}-w" data-ki="${i}" data-kf="wtime" value="${esc(m.wtime||m.time)}"></label><span class="g"><input type="number" id="s-k-${esc(m.id)}-g" data-ki="${i}" data-kf="grams" value="${m.grams}" min="0" step="5" inputmode="numeric" aria-label="Porcja w gramach: ${esc(m.name)}">g</span><button class="x" type="button" data-krm="${i}" aria-label="Usuń posiłek: ${esc(m.name)}">${XI}</button></div>`).join(''):'<p class="muted">Brak posiłków.</p>';
   renderRecv();
+  renderFoods();
   sumDraft();
 }
+function renderFoods(){
+  $('#s-foods').innerHTML=draft.foods.length?draft.foods.map((n,i)=>`<span class="chip">${esc(n)}<button class="x" type="button" data-rmfood="${i}" aria-label="Usuń karmę: ${esc(n)}">${XI}</button></span>`).join(''):'<p class="muted" style="margin:0">Brak. Dodaj karmy, które dajecie psom.</p>';
+}
+function addFoodDraft(){const v=$('#s-foodNew').value.trim().slice(0,40);if(!v)return;if(!draft.foods.includes(v))draft.foods.push(v);$('#s-foodNew').value='';renderFoods()}
 function renderRecv(){
   $('#s-muteAll').checked=!!draft.muteAll;
   $('#s-recv').innerHTML=draft.members.map(m=>`<label class="chk" for="s-r-${esc(m.id)}"><input type="checkbox" id="s-r-${esc(m.id)}" data-recv="${esc(m.id)}"${draft.muted.includes(m.id)?'':' checked'}${draft.muteAll?' disabled':''}>${esc(m.name)}${m.id===me?' (Ty)':''}</label>`).join('');
@@ -761,10 +816,12 @@ $('#setForm').addEventListener('submit',ev=>{
   draft.remind=Math.max(0,Math.round(num(draft.remind))||0);
   try{draft.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Warsaw'}catch(e){draft.tz='Europe/Warsaw'}
   const next=norm(draft);
+  {const v=$('#s-foodNew').value.trim().slice(0,40);if(v&&!next.foods.includes(v))next.foods.push(v)}
   $('#set').close();
   saveSettings(next).then(ok=>ok&&toast('Zapisano ustawienia.'));
 });
 
+$('#s-foodNew').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();addFoodDraft()}});
 /* ---------- events ---------- */
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');
@@ -780,6 +837,8 @@ document.addEventListener('click',ev=>{
   if(d.col){const m=draft.members[+d.col];m.color=COLORS[(COLORS.indexOf(m.color)+1)%COLORS.length];b.style.setProperty('--c',m.color);return}
   if(d.mrm){if(draft.members.length>1){draft.members.splice(+d.mrm,1);renderDraft()}return}
   if(d.krm){draft.meals.splice(+d.krm,1);renderDraft();return}
+  if(d.rmfood){draft.foods.splice(+d.rmfood,1);renderFoods();return}
+  if(d.fpick)return;
   switch(b.id){
     case'setBtn':case'firstBtn':openSettings();break;
     case'extraBtn':openEdit(null);break;
@@ -796,6 +855,7 @@ document.addEventListener('click',ev=>{
     case's-copy':copyInvite();break;
     case's-share':navigator.share({title:'Karmienie psa',text:'Dołącz do naszej apki do karmienia psa:',url:inviteLink()}).catch(()=>{});break;
     case's-addMember':{const used=draft.members.map(m=>m.color);draft.members.push({id:'m'+uid(),name:'Osoba '+(draft.members.length+1),color:COLORS.find(c=>!used.includes(c))||COLORS[draft.members.length%COLORS.length]});renderDraft();$('#s-members').lastElementChild.querySelector('input').select();break}
+    case's-addFood':addFoodDraft();break;
     case's-addMeal':draft.meals.push({id:'k'+uid(),name:'Posiłek',time:'12:00',grams:100});renderDraft();$('#s-meals').lastElementChild.querySelector('input').select();break;
   }
 });
@@ -993,7 +1053,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 });
 
 setInterval(()=>{if(document.visibilityState==='visible')load()},15000);
-const APP_V='202612130019';
+const APP_V='202612141116';
 let newV='';
 async function checkUpdate(){
   try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v>APP_V&&sessionStorage.getItem('karmienie-upd')!==j.v){newV=j.v;$('#updBar').hidden=false}}catch{}
