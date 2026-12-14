@@ -105,6 +105,8 @@ header.top{display:flex;align-items:center;gap:10px;background:var(--band);paddi
 .pack{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .pack.zero{opacity:.55}
 .step{display:flex;align-items:center;gap:6px}
+.fdw{padding:4px}.fdl{display:grid;gap:10px;margin:16px 0}
+.fdl button{min-height:60px;font-size:19px;font-weight:800;border-radius:16px;background:var(--ink);color:var(--bg);border:0}
 .fs{padding:12px 0;border-bottom:1px solid var(--line)}.fs:last-child{border-bottom:0}
 .fs-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.fs-h b{font-size:18px}
 .fs-h span{font-family:Fredoka,sans-serif;font-size:26px;font-weight:600}
@@ -245,10 +247,6 @@ dialog h3{font-size:19px;margin-top:8px}
     <div class="list" id="s-meals"></div>
     <div><button class="ghost" type="button" id="s-addMeal">Dodaj posiłek</button></div>
     <p class="total" id="s-daily"></p>
-    <h3>Karmy</h3>
-    <p class="muted">Przy każdym karmieniu wybiera się jedną z nich.</p>
-    <div class="chips" id="s-foods"></div>
-    <div class="row2"><label class="f" for="s-foodNew">Nowa karma<input id="s-foodNew" maxlength="40" placeholder="np. Brit sucha"></label><div class="f" style="align-self:end"><button class="ghost" type="button" id="s-addFood">Dodaj karmę</button></div></div>
     <h3>Przypomnienia</h3>
     <label class="chk" for="s-muteAll"><input type="checkbox" id="s-muteAll">Wyłącz przypomnienia dla wszystkich</label>
     <p class="muted">Kto dostaje przypomnienia:</p>
@@ -280,14 +278,12 @@ dialog h3{font-size:19px;margin-top:8px}
 </dialog>
 
 <dialog id="fd" aria-labelledby="fdTitle">
-  <form id="fdForm">
-    <h2 id="fdTitle">Jaką karmę dajesz?</h2>
+  <div class="fdw">
+    <h2 id="fdTitle">Jaka karma?</h2>
     <p class="muted" id="fdSub"></p>
-    <div class="chips" id="fd-list"></div>
-    <label class="f" for="fd-new">Inna karma<input id="fd-new" maxlength="40" placeholder="np. Brit sucha"></label>
-    <p class="warnx" id="fd-err" hidden>Wybierz karmę albo wpisz jej nazwę.</p>
-    <div class="actions"><span class="sp"></span><button class="ghost" type="button" data-close="fd">Anuluj</button><button class="primary" type="submit">Zapisz karmienie</button></div>
-  </form>
+    <div class="fdl" id="fd-list"></div>
+    <div class="actions"><span class="sp"></span><button class="ghost" type="button" data-close="fd">Anuluj</button></div>
+  </div>
 </dialog>
 
 <div id="alarm" class="alarm" hidden role="alertdialog" aria-modal="true" aria-labelledby="alTitle">
@@ -537,7 +533,7 @@ function renderHero(){
   else{const n=ms.find(m=>!fedOf(m).length),nt=mealTime(n,now);h=nt<=nowHM?`${n.name} czeka od ${nt}`:`Następny posiłek: ${n.name} o ${nt}`}
   $('#status').textContent=h;
   const l=F[0];
-  $('#last').textContent=l?`Ostatnie karmienie: ${whoOf(l).name}, ${dayLabel(l.day)} o ${hm(l.at)} (${(mealOf(l.meal)||{}).name||l.mealName||'dodatkowo'}${l.food?', '+l.food:''})`:'Jeszcze nikt nie zapisał karmienia.';
+  $('#last').textContent=l?`Ostatnie karmienie: ${whoOf(l).name}, ${dayLabel(l.day)} o ${hm(l.at)} (${(mealOf(l.meal)||{}).name||l.mealName||'dodatkowo'})`:'Jeszcze nikt nie zapisał karmienia.';
   {const mm=member(me);$('#meLine').textContent=mm?'Jesteś zalogowany(a) jako: '+mm.name:'';}
   $('#meals').innerHTML=ms.map(m=>{
     const fs=fedOf(m),f=fs[0],mt=mealTime(m,now),head=`<div class="mtop"><b>${esc(m.name)}</b><span>${esc(mt)}${isWeekend(now)&&m.wtime&&m.wtime!==m.time?' (weekend)':''} · ${m.grams} g</span></div>`;
@@ -667,36 +663,32 @@ function feed(mid,btn){
   if(guard())return;
   const mem=member(me);if(!mem){needWho();return}
   const m=mealOf(mid);if(!m)return;
-  fdCtx={m,mem,btn};fdPick=lastFood(m.id);
+  const l=pickFoods();
+  if(l.length<=1){saveFeed(m,mem,btn,l[0]||'');return}
+  fdCtx={m,mem,btn};
+  const last=lastFood(m.id),ord=last&&l.includes(last)?[last,...l.filter(x=>x!==last)]:l;
   $('#fdSub').textContent=`${m.name} · ${m.grams} g · ${mem.name}`;
-  $('#fd-new').value='';$('#fd-err').hidden=true;
-  renderFoodPick();
+  $('#fd-list').innerHTML=ord.map(n=>`<button type="button" data-fpick="${esc(n)}">${esc(n)}</button>`).join('');
   $('#fd').showModal();
 }
-let fdCtx=null,fdPick='';
-function renderFoodPick(){
-  const l=foodList();if(fdPick&&!l.includes(fdPick))l.unshift(fdPick);
-  $('#fd-list').innerHTML=l.length?l.map(n=>`<button class="chip" type="button" data-fpick="${esc(n)}" aria-pressed="${n===fdPick}">${esc(n)}</button>`).join(''):'<p class="muted" style="margin:0">Nie ma jeszcze żadnej karmy. Wpisz jej nazwę poniżej.</p>';
-}
-$('#fd-list').addEventListener('click',ev=>{const b=ev.target.closest('[data-fpick]');if(!b)return;fdPick=b.dataset.fpick;$('#fd-new').value='';$('#fd-err').hidden=true;renderFoodPick()});
-$('#fd-new').addEventListener('input',()=>{if($('#fd-new').value.trim()){fdPick='';renderFoodPick()}$('#fd-err').hidden=true});
+let fdCtx=null;
+function pickFoods(){const st=stockList().map(x=>x.name);return st.length?st:S.foods}
+$('#fd-list').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-fpick]');if(!b||!fdCtx)return;
+  const {m,mem,btn}=fdCtx;fdCtx=null;$('#fd').close();saveFeed(m,mem,btn,b.dataset.fpick);
+});
 function rememberFood(name){
   if(!name||S.foods.includes(name)||!sExists)return;
   const n=clone(S);n.foods.push(name);saveSettings(norm(n));
 }
-$('#fdForm').addEventListener('submit',ev=>{
-  ev.preventDefault();
-  const food=($('#fd-new').value.trim()||fdPick).slice(0,40);
-  if(!food){$('#fd-err').hidden=false;return}
-  const c=fdCtx;$('#fd').close();if(!c)return;
-  const {m,mem,btn}=c;btn.disabled=true;
-  rememberFood(food);
-  const e={id:uid(),at:Date.now(),member:mem.id,memberName:mem.name,meal:m.id,mealName:m.name,grams:m.grams,food};
+function saveFeed(m,mem,btn,food){
+  btn.disabled=true;
+  const e={id:uid(),at:Date.now(),member:mem.id,memberName:mem.name,meal:m.id,mealName:m.name,grams:m.grams};if(food)e.food=food;
   addFeeding(e).then(ok=>{
-    if(ok)toast(`Zapisano: ${m.name}, ${food}, ${mem.name}`,()=>patchFeeding(keyOf(new Date(e.at)),e.id,{deleted:true}));
+    if(ok)toast(`Zapisano: ${m.name}, ${mem.name}`,()=>patchFeeding(keyOf(new Date(e.at)),e.id,{deleted:true}));
     renderHero();
   });
-});
+}
 
 let edCtx=null,edTouched=false;
 function openEdit(entry){
@@ -714,9 +706,10 @@ function openEdit(entry){
   opts.push({id:'extra',name:'Dodatkowo'});
   $('#ed-meal').innerHTML=opts.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
   $('#ed-meal').value=entry?entry.meal:'extra';
-  const fl=foodList(),cur=entry?entry.food||'':lastFood('extra');if(cur&&!fl.includes(cur))fl.unshift(cur);
-  $('#ed-food').innerHTML=(entry&&!entry.food?'<option value="">(nie podano)</option>':'')+fl.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'<option value="__new">Inna… (wpisz)</option>';
-  $('#ed-food').value=cur||(fl[0]||'__new');
+  const fl=[...pickFoods()],cur=entry?entry.food||'':lastFood('extra');if(cur&&!fl.includes(cur))fl.unshift(cur);
+  $('#ed-food').innerHTML=(entry&&!entry.food?'<option value="">(nie podano)</option>':'')+fl.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')+'';
+  $('#ed-food').closest('label').hidden=!fl.length;
+  $('#ed-food').value=cur||fl[0]||'';
   $('#ed-del').hidden=!entry;
   $('#ed').showModal();
 }
@@ -727,9 +720,7 @@ $('#edForm').addEventListener('submit',ev=>{
   const meal=$('#ed-meal').value,ml=mealOf(meal);
   const mealName=ml?ml.name:meal==='extra'?'Dodatkowo':(edCtx&&edCtx.mealName)||'Posiłek';
   const grams=Math.max(0,Math.round(num($('#ed-grams').value)||0));
-  let food=$('#ed-food').value;
-  if(food==='__new'){food=(prompt('Nazwa karmy:')||'').trim().slice(0,40);if(!food)return}
-  rememberFood(food);
+  const food=$('#ed-food').value||undefined;
   const [hh,mm]=($('#ed-time').value||'00:00').split(':').map(Number);
   $('#ed').close();
   if(edCtx){
@@ -789,13 +780,8 @@ function renderDraft(){
   $('#s-members').innerHTML=draft.members.map((m,i)=>`<div class="srow"><button class="dot" type="button" data-col="${i}" style="--c:${esc(m.color)}" aria-label="Zmień kolor: ${esc(m.name)}"></button><input id="s-m-${esc(m.id)}" data-mi="${i}" value="${esc(m.name)}" maxlength="40" aria-label="Imię domownika"><button class="x" type="button" data-mrm="${i}" aria-label="Usuń: ${esc(m.name)}"${draft.members.length<2||claimed.includes(m.id)?' disabled title="Ta osoba ma konto"':''}>${XI}</button></div>`).join('');
   $('#s-meals').innerHTML=draft.meals.length?draft.meals.map((m,i)=>`<div class="mrow"><input class="mn" id="s-k-${esc(m.id)}-n" data-ki="${i}" data-kf="name" value="${esc(m.name)}" maxlength="40" aria-label="Nazwa posiłku"><label class="tl" for="s-k-${esc(m.id)}-t">Pn–Pt<input type="time" id="s-k-${esc(m.id)}-t" data-ki="${i}" data-kf="time" value="${esc(m.time)}"></label><label class="tl" for="s-k-${esc(m.id)}-w">Sb–Nd<input type="time" id="s-k-${esc(m.id)}-w" data-ki="${i}" data-kf="wtime" value="${esc(m.wtime||m.time)}"></label><span class="g"><input type="number" id="s-k-${esc(m.id)}-g" data-ki="${i}" data-kf="grams" value="${m.grams}" min="0" step="5" inputmode="numeric" aria-label="Porcja w gramach: ${esc(m.name)}">g</span><button class="x" type="button" data-krm="${i}" aria-label="Usuń posiłek: ${esc(m.name)}">${XI}</button></div>`).join(''):'<p class="muted">Brak posiłków.</p>';
   renderRecv();
-  renderFoods();
   sumDraft();
 }
-function renderFoods(){
-  $('#s-foods').innerHTML=draft.foods.length?draft.foods.map((n,i)=>`<span class="chip">${esc(n)}<button class="x" type="button" data-rmfood="${i}" aria-label="Usuń karmę: ${esc(n)}">${XI}</button></span>`).join(''):'<p class="muted" style="margin:0">Brak. Dodaj karmy, które dajecie psom.</p>';
-}
-function addFoodDraft(){const v=$('#s-foodNew').value.trim().slice(0,40);if(!v)return;if(!draft.foods.includes(v))draft.foods.push(v);$('#s-foodNew').value='';renderFoods()}
 function renderRecv(){
   $('#s-muteAll').checked=!!draft.muteAll;
   $('#s-recv').innerHTML=draft.members.map(m=>`<label class="chk" for="s-r-${esc(m.id)}"><input type="checkbox" id="s-r-${esc(m.id)}" data-recv="${esc(m.id)}"${draft.muted.includes(m.id)?'':' checked'}${draft.muteAll?' disabled':''}>${esc(m.name)}${m.id===me?' (Ty)':''}</label>`).join('');
@@ -823,12 +809,10 @@ $('#setForm').addEventListener('submit',ev=>{
   draft.remind=Math.max(0,Math.round(num(draft.remind))||0);
   try{draft.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Warsaw'}catch(e){draft.tz='Europe/Warsaw'}
   const next=norm(draft);
-  {const v=$('#s-foodNew').value.trim().slice(0,40);if(v&&!next.foods.includes(v))next.foods.push(v)}
   $('#set').close();
   saveSettings(next).then(ok=>ok&&toast('Zapisano ustawienia.'));
 });
 
-$('#s-foodNew').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();addFoodDraft()}});
 /* ---------- events ---------- */
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');
@@ -844,7 +828,6 @@ document.addEventListener('click',ev=>{
   if(d.col){const m=draft.members[+d.col];m.color=COLORS[(COLORS.indexOf(m.color)+1)%COLORS.length];b.style.setProperty('--c',m.color);return}
   if(d.mrm){if(draft.members.length>1){draft.members.splice(+d.mrm,1);renderDraft()}return}
   if(d.krm){draft.meals.splice(+d.krm,1);renderDraft();return}
-  if(d.rmfood){draft.foods.splice(+d.rmfood,1);renderFoods();return}
   if(d.fpick)return;
   switch(b.id){
     case'setBtn':case'firstBtn':openSettings();break;
@@ -861,7 +844,6 @@ document.addEventListener('click',ev=>{
     case's-copy':copyInvite();break;
     case's-share':navigator.share({title:'Karmienie psa',text:'Dołącz do naszej apki do karmienia psa:',url:inviteLink()}).catch(()=>{});break;
     case's-addMember':{const used=draft.members.map(m=>m.color);draft.members.push({id:'m'+uid(),name:'Osoba '+(draft.members.length+1),color:COLORS.find(c=>!used.includes(c))||COLORS[draft.members.length%COLORS.length]});renderDraft();$('#s-members').lastElementChild.querySelector('input').select();break}
-    case's-addFood':addFoodDraft();break;
     case's-addMeal':draft.meals.push({id:'k'+uid(),name:'Posiłek',time:'12:00',grams:100});renderDraft();$('#s-meals').lastElementChild.querySelector('input').select();break;
   }
 });
@@ -1059,7 +1041,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 });
 
 setInterval(()=>{if(document.visibilityState==='visible')load()},15000);
-const APP_V='202612141133';
+const APP_V='202612141141';
 let newV='';
 async function checkUpdate(){
   try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v>APP_V&&sessionStorage.getItem('karmienie-upd')!==j.v){newV=j.v;$('#updBar').hidden=false}}catch{}
