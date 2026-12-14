@@ -105,6 +105,11 @@ header.top{display:flex;align-items:center;gap:10px;background:var(--band);paddi
 .pack{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .pack.zero{opacity:.55}
 .step{display:flex;align-items:center;gap:6px}
+.fs{padding:12px 0;border-bottom:1px solid var(--line)}.fs:last-child{border-bottom:0}
+.fs-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.fs-h b{font-size:18px}
+.fs-h span{font-family:Fredoka,sans-serif;font-size:26px;font-weight:600}
+.fs p{margin:4px 0 0}.fs .actions{margin-top:8px;flex-wrap:wrap}
+.fs.out .fs-h span{color:var(--acc)}
 .step button{width:44px;padding:0;border:1.5px solid var(--line);font-size:21px;font-weight:800}
 .step output{min-width:2.2ch;text-align:center;font-weight:800;font-size:18px}
 form.add{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,.7fr) auto;gap:8px;align-items:end;margin-top:16px}
@@ -196,18 +201,19 @@ dialog h3{font-size:19px;margin-top:8px}
       <div class="bagbar" id="bagbar"></div>
       <div class="sgrid">
         <div class="card">
-          <h3>Otwarte opakowanie</h3>
-          <div id="openBox"></div>
+          <h3>Karmy na stanie</h3>
+          <div id="foodsStock"></div>
         </div>
         <div class="card">
-          <h3>Pełne opakowania</h3>
-          <div id="packs"></div>
+          <h3>Dodaj kupioną karmę</h3>
+          <p class="muted" style="margin:0">Każde karmienie samo odejmuje porcję od wybranej karmy. Gdy worek się skończy, apka sama „otwiera” następny.</p>
           <form class="add" id="addPack">
-            <label class="f wide" for="ap-name">Nazwa<input id="ap-name" maxlength="40" placeholder="np. karma sucha"></label>
-            <label class="f" for="ap-kg">Rozmiar (kg)<input id="ap-kg" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" placeholder="12" required></label>
+            <label class="f wide" for="ap-name">Karma<input id="ap-name" maxlength="40" list="foodNames" placeholder="np. Brit sucha" required></label>
+            <label class="f" for="ap-kg">Worek (kg)<input id="ap-kg" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" placeholder="12" required></label>
             <label class="f" for="ap-n">Ile sztuk<input id="ap-n" type="number" min="1" step="1" value="1" inputmode="numeric" required></label>
             <button class="primary" type="submit">Dodaj</button>
           </form>
+          <datalist id="foodNames"></datalist>
         </div>
       </div>
     </div>
@@ -281,20 +287,6 @@ dialog h3{font-size:19px;margin-top:8px}
     <label class="f" for="fd-new">Inna karma<input id="fd-new" maxlength="40" placeholder="np. Brit sucha"></label>
     <p class="warnx" id="fd-err" hidden>Wybierz karmę albo wpisz jej nazwę.</p>
     <div class="actions"><span class="sp"></span><button class="ghost" type="button" data-close="fd">Anuluj</button><button class="primary" type="submit">Zapisz karmienie</button></div>
-  </form>
-</dialog>
-
-<dialog id="od" aria-labelledby="odTitle">
-  <form id="odForm">
-    <h2 id="odTitle">Otwarte opakowanie</h2>
-    <p class="f" style="font-weight:800">Otwórz nowe z zapasu <span class="muted" style="font-weight:600">(obecne otwarte uznam za skończone)</span></p>
-    <div class="chips" id="od-packs"></div>
-    <h3>Albo wpisz, ile zostało w otwartym</h3>
-    <div class="row2">
-      <label class="f" for="od-kg">Zostało (kg)<input id="od-kg" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?"></label>
-      <label class="f" for="od-name">Nazwa<input id="od-name" maxlength="40" placeholder="np. karma sucha"></label>
-    </div>
-    <div class="actions"><button class="danger" type="button" id="od-clear">Usuń otwarte</button><span class="sp"></span><button class="ghost" type="button" data-close="od">Anuluj</button><button class="primary" type="submit">Zapisz</button></div>
   </form>
 </dialog>
 
@@ -374,7 +366,8 @@ function normP(d){
   d=d&&typeof d==='object'?d:{};
   const packs=(Array.isArray(d.packs)?d.packs:[]).filter(p=>p&&p.id).map(p=>({id:String(p.id),name:String(p.name||'').slice(0,40),sizeG:Math.max(0,+p.sizeG||0),count:Math.max(0,Math.floor(+p.count||0))}));
   const o=d.open;
-  return {packs,open:o&&+o.since?{name:String(o.name||'').slice(0,40),sizeG:Math.max(0,+o.sizeG||0),startG:Math.max(0,+o.startG||0),since:+o.since}:null};
+  const stock=Array.isArray(d.stock)?d.stock.filter(x=>x&&String(x.name||'').trim()).map(x=>({id:String(x.id||x.name),name:String(x.name).trim().slice(0,40),sizeG:Math.max(0,+x.sizeG||0),g:Math.max(0,+x.g||0),at:+x.at||0})):null;
+  return {stock,packs,open:o&&+o.since?{name:String(o.name||'').slice(0,40),sizeG:Math.max(0,+o.sizeG||0),startG:Math.max(0,+o.startG||0),since:+o.since}:null};
 }
 
 const CFG=window.KARMIENIE_CONFIG||{};
@@ -446,7 +439,7 @@ async function load(){
   try{
     const r=await rpc('get_state',{p_since:sk});
     if(seq===wseq&&!pending&&r){
-      applyState(r);sinceTs=parseKey(sk).getTime();got.s=got.p=got.d=true;banner('');renderAll();
+      applyState(r);sinceTs=parseKey(sk).getTime();got.s=got.p=got.d=true;banner('');renderAll();maintainStock();
       try{localStorage.setItem('karmienie-cache-'+user.id,JSON.stringify(r))}catch(e){}
       if(!house)showSetup('house');
     }
@@ -473,15 +466,43 @@ function eatenSince(ts){
   if(sinceTs&&ts<sinceTs)g+=(sinceTs-ts)/DAY*daily();
   return g;
 }
-function foodList(){return [...new Set([...S.foods,...P.packs.map(p=>p.name.trim()),P.open?P.open.name.trim():''].filter(Boolean))]}
+function foodList(){return [...new Set([...S.foods,...(P.stock||[]).map(x=>x.name)].filter(Boolean))]}
 function lastFood(mid){const f=F.find(f=>f.food&&f.meal===mid)||F.find(f=>f.food);return f?f.food:''}
 const foodTxt=e=>e.food?' · '+esc(e.food):'';
+const fk=x=>String(x||'').trim().toLowerCase();
+const stockList=()=>P.stock||[];
+function foodKeyOf(f){const m=stockList()[0];return f.food?fk(f.food):m?fk(m.name):''}
+function eatenOf(x){let g=0;const k=fk(x.name);for(const f of F)if(f.at>=x.at&&foodKeyOf(f)===k)g+=f.grams;return g}
+function leftOf(x){return Math.max(0,x.g-eatenOf(x))}
+function rateOf(x){
+  const now=Date.now(),old=F.length?F[F.length-1].at:now,span=Math.max(1,Math.min(14,(now-old)/DAY)),k=fk(x.name);
+  let g=0;for(const f of F)if(f.at>=now-span*DAY&&foodKeyOf(f)===k)g+=f.grams;return g/span;
+}
 function stockCalc(){
-  const full=P.packs.reduce((s,p)=>s+p.sizeG*p.count,0);
-  let openLeft=0,over=0;
-  if(P.open){const e=eatenSince(P.open.since);openLeft=Math.max(0,P.open.startG-e);over=Math.max(0,e-P.open.startG)}
-  const total=Math.max(0,openLeft+full-over),d=daily();
-  return{full,openLeft,over,total,days:d>0?total/d:Infinity};
+  const total=stockList().reduce((a,x)=>a+leftOf(x),0),d=daily();
+  return{total,days:d>0?total/d:Infinity};
+}
+function legacyLeft(){
+  const out=new Map(),add=(n,g,sz)=>{n=(n||'').trim()||'Karma';const c=out.get(fk(n))||{name:n,g:0,sizeG:0};c.g+=g;c.sizeG=Math.max(c.sizeG,sz||0);out.set(fk(n),c)};
+  for(const p of P.packs)add(p.name,p.sizeG*p.count,p.sizeG);
+  if(P.open){
+    let e=0;for(const f of F)if(f.at>=P.open.since)e+=f.grams;
+    if(sinceTs&&P.open.since<sinceTs)e+=(sinceTs-P.open.since)/DAY*daily();
+    const nm=P.open.name||(P.packs[0]&&P.packs[0].name),left=P.open.startG-e;
+    add(nm,Math.max(0,left),P.open.sizeG||P.open.startG);
+    if(left<0){const c=out.get(fk((nm||'').trim()||'Karma'));c.g=Math.max(0,c.g+left)}
+  }
+  return [...out.values()].filter(c=>c.g>0||c.sizeG>0);
+}
+function maintainStock(){
+  if(ro||!db)return;
+  const now=Date.now();
+  if(P.stock===null){
+    if(!P.packs.length&&!P.open)return;
+    const st=legacyLeft().map(c=>({id:'s'+uid(),name:c.name,sizeG:c.sizeG,g:Math.round(c.g),at:now}));
+    savePantry({stock:st});return;
+  }
+  if(stockList().some(x=>x.at<now-90*DAY))savePantry({stock:stockList().map(x=>x.at<now-90*DAY?{...x,g:Math.round(leftOf(x)),at:now}:x)});
 }
 
 /* ---------- render ---------- */
@@ -530,9 +551,9 @@ function renderHero(){
 }
 
 function renderStock(){
-  const d=daily(),st=stockCalc(),has=P.packs.length||P.open,t=$('#stockTitle');
+  const d=daily(),st=stockCalc(),list=stockList(),t=$('#stockTitle');
   t.className='';
-  if(!has){t.textContent='Dodaj zapas karmy';$('#stockSub').textContent='Wpisz opakowania, które macie w domu, a policzę, na ile dni starczy karmy przy Waszych porcjach.'}
+  if(!list.length){t.textContent='Dodaj zapas karmy';$('#stockSub').textContent='Wpisz karmy, które macie w domu, a policzę, na ile dni starczy przy Waszych porcjach.'}
   else if(!d){t.textContent='Zapas: '+kg(st.total);$('#stockSub').textContent='Ustaw porcje w ustawieniach, żeby policzyć, na ile starczy.'}
   else{
     const n=Math.floor(st.days),warn=st.days<=S.warn;
@@ -542,20 +563,25 @@ function renderStock(){
     if(st.total>0)parts.push('skończy się ok. '+longDate(new Date(Date.now()+st.days*DAY)));
     parts.push('razem '+kg(st.total),'dziennie '+kg(d),'na miesiąc ok. '+kg(d*30));
     if(warn)parts.push('czas zamówić karmę');
-    const s=parts.join(' · ');$('#stockSub').textContent=s.charAt(0).toUpperCase()+s.slice(1);
+    const s2=parts.join(' · ');$('#stockSub').textContent=s2.charAt(0).toUpperCase()+s2.slice(1);
   }
-  const segs=[];
-  if(P.open){const cap=Math.max(P.open.sizeG,P.open.startG,1);segs.push({w:cap,f:st.openLeft/cap,l:'otwarte · '+kg(st.openLeft)})}
-  for(const p of P.packs)for(let i=0;i<Math.min(p.count,24);i++)segs.push({w:p.sizeG||1,f:1,l:(p.name?p.name+' · ':'')+kg(p.sizeG)});
+  const segs=[],rows=[];
+  for(const x of list){
+    const left=leftOf(x),size=x.sizeG||Math.max(left,1),full=Math.floor(left/size+1e-9),part=left-full*size,r=rateOf(x);
+    if(part>0.5)segs.push({w:size,f:part/size,l:x.name+' · otwarty · '+kg(part)});
+    for(let i=0;i<Math.min(full,24);i++)segs.push({w:size,f:1,l:x.name+' · '+kg(size)});
+    const det=[];
+    if(left<=0)det.push('Skończyła się');
+    else if(x.sizeG){if(part>0.5)det.push('otwarty worek: zostało '+kg(part));if(full)det.push(`${full} ${plural(full,'pełny worek','pełne worki','pełnych worków')} po ${kg(size)}`)}
+    if(left>0&&r>0){const nd=Math.floor(left/r);det.push(`przy obecnym tempie ok. ${nd} ${plural(nd,'dzień','dni','dni')}`)}
+    rows.push(`<div class="fs${left<=0?' out':''}"><div class="fs-h"><b>${esc(x.name)}</b><span>${kg(left)}</span></div><p class="muted">${esc(det.join(' · ')||'Nikt jeszcze nie karmił tą karmą.')}</p>${x.sizeG&&left>0?`<div class="mini"><b style="width:${(Math.min(1,(part>0.5?part:size)/size)*100).toFixed(1)}%"></b></div>`:''}<div class="actions">${x.sizeG?`<button class="ghost" type="button" data-sadd="${esc(x.id)}">+ 1 worek ${kg(x.sizeG)}</button>`:''}<button class="ghost" type="button" data-sfix="${esc(x.id)}">Popraw stan</button><span class="sp"></span><button class="x" type="button" data-srm="${esc(x.id)}" aria-label="Usuń z zapasu: ${esc(x.name)}">${XI}</button></div></div>`);
+  }
+  const since=Date.now()-7*DAY,keys=new Set(list.map(x=>fk(x.name))),miss=[...new Set(F.filter(f=>f.at>=since&&f.food&&!keys.has(fk(f.food))).map(f=>f.food))];
+  if(list.length&&miss.length)rows.push(`<p class="warnx">Karmienia karmą: ${esc(miss.join(', '))} nie odejmują się z zapasu, bo jej tu nie ma. Dodaj ją obok.</p>`);
   const bb=$('#bagbar');bb.hidden=!segs.length;
   bb.innerHTML=segs.map(s=>`<div class="bag" style="--w:${s.w};--f:${(Math.min(1,s.f)*100).toFixed(1)}%" title="${esc(s.l)}"><b></b><span>${esc(s.l)}</span></div>`).join('');
-  if(P.open){
-    const o=P.open,cap=Math.max(o.sizeG,o.startG,1);
-    $('#openBox').innerHTML=`<p class="big">${kg(st.openLeft)}</p><p class="muted">${esc(o.name||'Opakowanie')}${o.sizeG?' · '+kg(o.sizeG):''} · liczę od: ${esc(dayLabel(keyOf(new Date(o.since))))}, ${hm(o.since)}</p><div class="mini"><b style="width:${(st.openLeft/cap*100).toFixed(1)}%"></b></div>${st.over>0?`<p class="warnx">To opakowanie już się skończyło (zjedzono ${kg(st.over)} więcej). Otwórz nowe.</p>`:''}<button class="ghost" type="button" id="openBtn">Otwórz nowe albo popraw</button>`;
-  }else{
-    $('#openBox').innerHTML=`<p class="muted" style="margin:0 0 14px">Brak otwartego opakowania. Gdy je otworzysz, apka będzie odejmować każdą zapisaną porcję.</p><button class="primary" type="button" id="openBtn">Otwórz opakowanie</button>`;
-  }
-  $('#packs').innerHTML=P.packs.length?P.packs.map(p=>`<div class="pack${p.count?'':' zero'}"><div><b>${esc(p.name||'Opakowanie')}</b> <span class="muted">${kg(p.sizeG)}</span></div><div class="step"><button type="button" data-pk="${esc(p.id)}" data-d="-1" aria-label="Mniej: ${esc(p.name||'opakowanie')} ${kg(p.sizeG)}">−</button><output>${p.count}</output><button type="button" data-pk="${esc(p.id)}" data-d="1" aria-label="Więcej: ${esc(p.name||'opakowanie')} ${kg(p.sizeG)}">+</button></div><button class="x" type="button" data-rm="${esc(p.id)}" aria-label="Usuń: ${esc(p.name||'opakowanie')} ${kg(p.sizeG)}">${XI}</button></div>`).join(''):'<p class="muted" style="margin:0">Jeszcze nic. Dodaj poniżej, np. worek 12 kg, 2 sztuki.</p>';
+  $('#foodsStock').innerHTML=rows.join('')||'<p class="muted" style="margin:0">Jeszcze nic. Dodaj obok, np. Brit sucha, worek 12 kg, 2 sztuki.</p>';
+  $('#foodNames').innerHTML=foodList().map(n=>`<option value="${esc(n)}">`).join('');
 }
 
 function renderHistory(){
@@ -720,54 +746,35 @@ $('#ed-del').addEventListener('click',()=>{
   patchFeeding(c.day,c.id,{deleted:true}).then(ok=>ok&&toast('Usunięto wpis.',()=>patchFeeding(c.day,c.id,{deleted:false})));
 });
 
-function stepPack(id,d){
+function newStock(){return {stock:stockList().map(x=>({...x}))}}
+function stockAdd(name,sizeG,count){
   if(guard('p'))return;
-  const n=clone(P),p=n.packs.find(x=>x.id===id);if(!p)return;
-  p.count=Math.max(0,p.count+d);savePantry(n);
+  const n=newStock(),add=sizeG*count,now=Date.now();
+  let x=n.stock.find(y=>fk(y.name)===fk(name));
+  if(x){x.g=Math.round(leftOf(x))+add;x.at=now;if(sizeG)x.sizeG=sizeG}
+  else n.stock.push({id:'s'+uid(),name,sizeG,g:add,at:now});
+  savePantry(n,`Dodano: ${name}, ${count} × ${kg(sizeG)}`,clone(P));
 }
-function rmPack(id){
+function stockFix(id){
   if(guard('p'))return;
-  const n=clone(P),p=n.packs.find(x=>x.id===id);if(!p)return;
-  n.packs=n.packs.filter(x=>x.id!==id);
-  savePantry(n,`Usunięto: ${p.name||'opakowanie'} ${kg(p.sizeG)}`,clone(P));
+  const n=newStock(),x=n.stock.find(y=>y.id===id);if(!x)return;
+  const v=prompt(`Ile kg karmy „${x.name}” macie teraz łącznie (otwarta + pełne worki)?`,String(Math.round(leftOf(x))/1000).replace('.',','));
+  if(v==null)return;const g=Math.round(num(v)*1000);if(!(g>=0))return;
+  x.g=g;x.at=Date.now();savePantry(n,`Zapisano: ${x.name}, ${kg(g)}`,clone(P));
+}
+function stockRm(id){
+  if(guard('p'))return;
+  const n=newStock(),x=n.stock.find(y=>y.id===id);if(!x)return;
+  n.stock=n.stock.filter(y=>y.id!==id);savePantry(n,`Usunięto z zapasu: ${x.name}`,clone(P));
 }
 $('#addPack').addEventListener('submit',ev=>{
-  ev.preventDefault();if(guard('p'))return;
-  const name=$('#ap-name').value.trim(),g=Math.round(num($('#ap-kg').value)*1000),c=Math.max(1,Math.floor(num($('#ap-n').value)||1));
-  if(!(g>0))return;
-  const n=clone(P),same=n.packs.find(p=>p.name.toLowerCase()===name.toLowerCase()&&p.sizeG===g);
-  if(same)same.count+=c;else n.packs.push({id:'p'+uid(),name,sizeG:g,count:c});
-  savePantry(n,`Dodano: ${name||'opakowanie'} ${kg(g)} × ${c}`,clone(P));
+  ev.preventDefault();
+  const name=$('#ap-name').value.trim().slice(0,40),g=Math.round(num($('#ap-kg').value)*1000),c=Math.max(1,Math.floor(num($('#ap-n').value)||1));
+  if(!name||!(g>0))return;
+  stockAdd(name,g,c);rememberFood(name);
   $('#ap-name').value='';$('#ap-kg').value='';$('#ap-n').value='1';
 });
-function openOpenDlg(){
-  if(guard('p'))return;
-  const av=P.packs.filter(p=>p.count>0);
-  $('#od-packs').innerHTML=av.length?av.map(p=>`<button class="chip" type="button" data-open="${esc(p.id)}">${esc(p.name||'Opakowanie')} · ${kg(p.sizeG)}</button>`).join(''):'<p class="muted">Brak pełnych opakowań w zapasie.</p>';
-  $('#od-kg').value='';$('#od-name').value=P.open?P.open.name:'';
-  $('#od-clear').hidden=!P.open;
-  $('#od').showModal();
-}
-function openFromPack(id){
-  const st=stockCalc(),n=clone(P),p=n.packs.find(x=>x.id===id);if(!p||!p.count)return;
-  p.count--;
-  n.open={name:p.name,sizeG:p.sizeG,startG:Math.max(0,p.sizeG-st.over),since:Date.now()};
-  $('#od').close();
-  savePantry(n,`Otwarto: ${p.name||'opakowanie'} ${kg(p.sizeG)}`,clone(P));
-}
-$('#odForm').addEventListener('submit',ev=>{
-  ev.preventDefault();
-  const v=num($('#od-kg').value);
-  if(!(v>=0)){$('#od').close();return}
-  const g=Math.round(v*1000),n=clone(P),name=$('#od-name').value.trim();
-  n.open={name:name||(P.open?P.open.name:''),sizeG:P.open&&P.open.sizeG>=g?P.open.sizeG:g,startG:g,since:Date.now()};
-  $('#od').close();
-  savePantry(n,`W otwartym opakowaniu: ${kg(g)}`,clone(P));
-});
-$('#od-clear').addEventListener('click',()=>{
-  const n=clone(P);n.open=null;$('#od').close();
-  savePantry(n,'Usunięto otwarte opakowanie',clone(P));
-});
+$('#ap-name').addEventListener('change',()=>{const x=stockList().find(y=>fk(y.name)===fk($('#ap-name').value));if(x&&x.sizeG&&!$('#ap-kg').value)$('#ap-kg').value=String(x.sizeG/1000).replace('.',',')});
 
 /* ---------- settings ---------- */
 let draft=null;
@@ -830,9 +837,9 @@ document.addEventListener('click',ev=>{
   if(d.me){me=d.me;try{localStorage.setItem('karmienie-me',me)}catch(e){}renderHero();renderPush();if(pushSub)syncSub();return}
   if(d.feed){feed(d.feed,b);return}
   if(d.edit){const f=F.find(x=>x.id===d.edit);if(f)openEdit(f);return}
-  if(d.pk){stepPack(d.pk,+d.d);return}
-  if(d.rm){rmPack(d.rm);return}
-  if(d.open){openFromPack(d.open);return}
+  if(d.sadd){const x=stockList().find(y=>y.id===d.sadd);if(x)stockAdd(x.name,x.sizeG,1);return}
+  if(d.sfix){stockFix(d.sfix);return}
+  if(d.srm){stockRm(d.srm);return}
   if(d.close){$('#'+d.close).close();return}
   if(d.col){const m=draft.members[+d.col];m.color=COLORS[(COLORS.indexOf(m.color)+1)%COLORS.length];b.style.setProperty('--c',m.color);return}
   if(d.mrm){if(draft.members.length>1){draft.members.splice(+d.mrm,1);renderDraft()}return}
@@ -842,7 +849,6 @@ document.addEventListener('click',ev=>{
   switch(b.id){
     case'setBtn':case'firstBtn':openSettings();break;
     case'extraBtn':openEdit(null);break;
-    case'openBtn':openOpenDlg();break;
     case'pushOn':enablePush();break;
     case'pushOff':disablePush();break;
     case'pushTest':testPush();break;
@@ -1053,7 +1059,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 });
 
 setInterval(()=>{if(document.visibilityState==='visible')load()},15000);
-const APP_V='202612141116';
+const APP_V='202612141133';
 let newV='';
 async function checkUpdate(){
   try{const j=await (await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json();if(j.v&&j.v>APP_V&&sessionStorage.getItem('karmienie-upd')!==j.v){newV=j.v;$('#updBar').hidden=false}}catch{}
